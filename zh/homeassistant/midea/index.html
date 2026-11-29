@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Midea Smart Home · Stoepfarm</title>
+<meta name="description" content="在 Home Assistant OS 上安装并配置 Midea Smart Home 自定义集成：HACS 与手动安装、局域网 / 混合 / 手动三种添加方式、实体与云端统计、选项与排障。">
+<link rel="alternate" hreflang="en" href="/homeassistant/midea/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/midea/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/midea/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/zh/homeassistant/midea/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/zh/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/zh/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/zh/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/midea/">EN</a>
+      <a href="/zh/homeassistant/midea/" aria-current="true">中文</a>
+    </div>
+  </div>
+</header>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="crumb"><a href="/zh/">Stoepfarm</a> ／ <a href="/zh/homeassistant/">Home Assistant</a> ／ 指南</div>
+    <h1>Midea Smart Home</h1>
+    <p class="lede">
+      美的设备的本地控制集成：优先局域网直连，美居云端只作兜底，而不是前提。
+      这一页从安装自定义集成开始，把第一台设备接进来，并解释每个接入徽标、实体和统计值的含义。
+    </p>
+    <div class="facts">
+      <span class="fact">设备 <b>38 类</b></span>
+      <span class="fact">路径 <b>设置 → 设备与服务</b></span>
+      <span class="fact">安装 <b>HACS 或手动</b></span>
+      <span class="fact">内核 <b>2026.11.1</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="toc" aria-label="目录">
+    <p class="t">本页内容</p>
+    <ol>
+      <li><a href="#tldr">三步速览</a></li>
+      <li><a href="#how">接入方式</a></li>
+      <li><a href="#prereq">开始之前</a></li>
+      <li><a href="#install">安装</a></li>
+      <li><a href="#add">添加设备</a></li>
+      <li><a href="#entities">实体与徽标</a></li>
+      <li><a href="#stats">云端统计</a></li>
+      <li><a href="#options">选项</a></li>
+      <li><a href="#verify">验证</a></li>
+      <li><a href="#trouble">排障表</a></li>
+      <li><a href="#refs">参考来源</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+      <div class="callout info" style="margin-top:0">
+        <div class="h">本页的实测范围</div>
+        <p>在 R69MAX（RK3528）的 Home Assistant OS 上安装，HA Core <code>2026.11.1</code>，组件为 <code>feat/cloud-hybrid</code> 分支的 <b>Midea Smart Home 26.11.1</b>；本机没有 HACS，所以走手动复制。局域网扫描发现两台 V3 设备：油烟机（<code>0xB6</code>）和干衣机（<code>0xDC</code>）。美居登录界面为真机截图；写这篇时没有提交任何账号密码，因此实体、统计和选项部分以集成自身文档为准，并在需要处标注。</p>
+      </div>
+
+    <section id="tldr">
+      <h2><span class="num">00</span>三步速览</h2>
+      <p class="sub">一切顺利的话，整个安装就这三步。</p>
+      <div class="tldr">
+        <div class="card">
+          <div class="k">Step 1</div>
+          <div class="v">把 <code>midea_smart_home</code> 放进 <code>/config/custom_components/</code> 并重启 Home Assistant；用 HACS 的话这两步它代劳。</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 2</div>
+          <div class="v">进 <b>设置 → 设备与服务 → 添加集成</b>，搜索 <b>Midea Smart Home</b>。</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 3</div>
+          <div class="v">用美居账号登录、扫描局域网、勾选设备。V3 机型的 token 和 key 会在流程中自动取回。</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">本地控制也绕不开账号</div>
+        <p>即使选「局域网模式」，流程仍然会要美居账号。设备列表、V3 加密用的 <code>token</code>/<code>key</code>、以及 Lua 协议文件都由它取回。配置完成后，控制流量走局域网，账号不会被当作中转。</p>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2><span class="num">01</span>接入方式</h2>
+      <p class="sub">一个集成，三条通道。添加时按固定顺序探测，并把结果写进配置条目。</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>通道</th><th>状态来源</th><th>控制方式</th><th>适用场景</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>☁️ Cloud V2</b></td>
+              <td>美居 Thing Model V2 定时查询</td>
+              <td>云端属性写入</td>
+              <td>设备不在局域网，或本地协议不支持</td>
+            </tr>
+            <tr>
+              <td><b>🖥️ Lan</b></td>
+              <td>设备主动推送 + 定时轮询</td>
+              <td>本地 TCP 直连</td>
+              <td>首选：延迟最低，断网也能用</td>
+            </tr>
+            <tr>
+              <td><b>☁️ Cloud V1</b></td>
+              <td>美居 Lua 状态查询</td>
+              <td>美居 Lua 控制接口</td>
+              <td>前两者都不可用时的兜底</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        探测顺序是 <b>Cloud V2 → LAN → Cloud V1</b>。选中的通道写进配置条目，并在设备页型号后面显示徽标，
+        一眼就能看出这台设备走本地还是云端。确实存在只能走云端的机型：智能鱼缸 <code>0x58</code>
+        只支持 Cloud V2，没有本地 TCP 控制。
+      </p>
+
+      <div class="callout info">
+        <div class="h">「本地」不等于完全不用云</div>
+        <p>云端只在配置阶段和可选的统计传感器里出现。对一台 Lan 设备来说，日常的开关、空调和传感器数据都经 TCP 直接发到设备，默认端口 <code>6444</code>。</p>
+      </div>
+    </section>
+
+    <section id="prereq">
+      <h2><span class="num">02</span>开始之前</h2>
+      <ul class="check">
+        <li><b>Home Assistant 2025.12.4 或更新版本。</b>这是集成声明的要求；本机是 HAOS <code>19.0.dev0</code> 上的 Core <code>2026.11.1</code>。</li>
+        <li>一个<b>美居（美的美居）账号</b>，设备已经在手机 App 里绑定好。集成读的是同一个账号，它不负责配网。</li>
+        <li><b>同一二层网络。</b>发现依赖广播；Home Assistant 和设备要在同一网段，除非改用指定 IP 扫描（见下文）。</li>
+        <li>Home Assistant 的<b>管理员账号</b>。添加集成属于管理员操作。</li>
+        <li><b>Home Assistant 能上网</b>：首次配置要装 Python 依赖（<code>lupa</code>、<code>pycryptodome</code>），登录和取 token 也要访问美居 API。</li>
+        <li>可选：<b>HACS</b>。不是必需，手动安装是完整支持的方式，本机走的就是手动。</li>
+      </ul>
+    </section>
+
+    <section id="install">
+      <h2><span class="num">03</span>安装</h2>
+      <p class="sub">两条路选一条，终点都是同一个目录结构加一次 Core 重启。</p>
+
+      <h3>方法 A：HACS 自定义仓库</h3>
+      <ol class="steps">
+        <li>
+          <span class="st">打开 HACS → 集成</span>
+          在 Home Assistant 里进入 <b>HACS</b>，选 <b>集成</b>，点右上角 <b>⋮</b> → <b>自定义存储库</b>。
+        </li>
+        <li>
+          <span class="st">添加仓库</span>
+          地址填 <code style="white-space:normal;word-break:break-all">https://github.com/Cyborg2017/midea_smart_home</code>，类别选 <b>集成</b>，点<b>添加</b>。
+        </li>
+        <li>
+          <span class="st">下载并重启</span>
+          搜索 <b>Midea Smart Home</b>，进去点<b>下载</b>，然后重启 Home Assistant。
+        </li>
+      </ol>
+      <p class="note">HACS 装的是仓库默认分支。本页针对 <code>feat/cloud-hybrid</code> 的 <code>26.11.1</code> 编写；默认分支可能略新，配置界面的措辞也可能不同。</p>
+
+      <h3>方法 B：手动复制（本机采用）</h3>
+      <p>没有 HACS，或者需要指定分支而不是默认分支时用这条。本页的来源是 <a href="https://github.com/Cyborg2017/midea_smart_home/tree/feat/cloud-hybrid" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code></a>。</p>
+
+      <div class="code">
+        <pre><span class="c"># 在工作机上——取指定分支，不是默认检出</span>
+git clone -b feat/cloud-hybrid https://github.com/Cyborg2017/midea_smart_home.git
+<span class="c"># 只把组件目录传到 HAOS（SSH，root）</span>
+scp -r midea_smart_home/custom_components/midea_smart_home \
+  root@<span class="s">192.168.3.168</span>:/mnt/data/supervisor/homeassistant/custom_components/</pre>
+      </div>
+
+      <div class="callout danger">
+        <div class="h">复制组件，不是整个仓库</div>
+        <p>目标必须是 <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>。最常见的错误是把整个 clone 下来的仓库目录拷进去，变成 <code>custom_components/midea_smart_home/midea_smart_home/…</code>，然后报「找不到集成」。<code>custom_components</code> 不存在就先建。</p>
+      </div>
+
+      <p>
+        HAOS 上宿主机的 <code style="white-space:normal;word-break:break-all">/mnt/data/supervisor/homeassistant/</code> 就是 Core 容器里的
+        <code>/config</code>，两边等价。复制完重启 Core，等网页恢复：
+      </p>
+
+      <div class="code">
+        <pre>ha core restart
+<span class="c"># http://homeassistant.local/ 能打开，说明 Core 回来了</span></pre>
+      </div>
+
+      <h3>确认 Home Assistant 认到了它</h3>
+      <p>
+        打开 <b>设置 → 设备与服务 → 添加集成</b>，搜索 <b>Midea</b>。自定义集成显示为
+        <b>Midea Smart Home</b>，带一个拼图图标；另一个不带后缀的「Midea」是 Home Assistant 内置的另一个集成。
+      </p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/01-integrations.jpg" alt="设置中的设备与服务页面，右下角是添加集成按钮">
+        <figcaption>真机截图 · 设置 → 设备与服务。「添加集成」在右下角；上面已发现的卡片是本局域网的其他设备</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/02-search.jpg" alt="添加集成对话框搜索 Midea，显示带拼图图标的 Midea Smart Home">
+        <figcaption>真机截图 · 出现在品牌列表里就说明装好了。拼图图标代表自定义组件</figcaption>
+      </figure>
+
+      <div class="callout info">
+        <div class="h">第一次点开会转圈一分钟</div>
+        <p>配置流程会 import <code>lupa</code>，Home Assistant 要在流程首次启动时安装它。
+        本机当时出现了约两分钟的「正在启动 Midea Smart Home 的配置向导」，
+        实际是在下载 <code>lupa 2.8</code>。之后再进就很快了。</p>
+      </div>
+    </section>
+
+    <section id="add">
+      <h2><span class="num">04</span>添加设备</h2>
+      <p class="sub">集成提供三种入口。默认选混合模式；另外两种各有明确的用途。</p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/03-setup-menu.jpg" alt="Midea Smart Home 设置对话框，提供局域网、混合、手动三种方式">
+        <figcaption>真机截图 · 三种添加方式。局域网只探本地，混合先云后本地，手动完全不登录账号</figcaption>
+      </figure>
+
+      <h3>混合模式（推荐）</h3>
+      <ol class="steps">
+        <li>
+          <span class="st">打开登录表单</span>
+          在 <b>设置 → 设备与服务</b> 点<b>添加集成</b>，搜索 <b>Midea Smart Home</b>，
+          选 <b>☁️ 混合模式</b>。
+        </li>
+        <li>
+          <span class="st">填美居账号和扫描参数</span>
+          账号与美居 App 一致（手机号或邮箱）。<b>扫描地址</b>默认 <code>auto</code>，
+          <b>扫描模式</b>默认<b>广播</b>。普通扁平局域网保持默认即可。
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/midea/zh/04-hybrid-form.jpg" alt="混合模式表单：美居账号、密码、扫描地址与扫描模式">
+            <figcaption>真机截图 · 混合模式登录。密码只用于取设备列表和 token，不会保存成云端中转</figcaption>
+          </figure>
+        </li>
+        <li>
+          <span class="st">等扫描结束，勾选设备</span>
+          登录后流程会逐台探测，并过滤掉已添加的设备。列表里每台都带类型和协议，默认全选。
+        </li>
+        <li>
+          <span class="st">等待取回 token 与 key</span>
+          V3 设备用每台独立的 <code>token</code> 和 <code>key</code> 加密。添加时流程会从美居 API
+          取回它们；V1/V2 设备跳过这一步。
+        </li>
+        <li>
+          <span class="st">完成</span>
+          配置条目名形如 <code>Midea | {账号} | {家庭名称}</code>。设备出现在「设备」里，实体归在它下面。
+        </li>
+      </ol>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>扫描地址</th><th>做什么</th><th>什么时候用</th></tr></thead>
+          <tbody>
+            <tr><td><code>auto</code></td><td>自动选网卡并扫描所在网段</td><td>默认；扁平局域网</td></tr>
+            <tr><td>路由器地址，如 <code>192.168.3.1</code></td><td>扫描整个 <code>/24</code></td><td>广播被过滤，或设备在 Wi-Fi 上</td></tr>
+            <tr><td>设备 IP，如 <code>192.168.3.153</code></td><td>只探测这一台</td><td>某台不响应；也是最快的重试方式</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">广播快，但依赖设备回应 UDP 广播。如果列表反复不全，把<b>扫描模式</b>换成<b>单播</b>，扫描时间会明显变长。</p>
+
+      <h3>局域网模式</h3>
+      <p>
+        表单和账号都一样，但只跑本地探测：不走 Cloud V2，也没有 Cloud V1 兜底。
+        确定不想让任何设备经云端接入、并接受因此失去只支持云端的机型时，选它。
+      </p>
+
+      <h3>手动模式（不登录账号）</h3>
+      <p>
+        手动模式不登录。它先扫描局域网拿到设备 ID、IP、类型和协议，再让你补 <b>Token</b>、<b>Key</b>
+        和 Lua 协议文件的完整路径。适合隔离网络、已经有现成参数的设备，或者无法使用美居账号的情况。
+      </p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/05-manual-scan.jpg" alt="手动添加设备扫描表单，含扫描地址与扫描模式">
+        <figcaption>真机截图 · 手动模式同样从局域网扫描开始，但不经过任何云端登录</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/06-scan-result.jpg" alt="手动添加设备对话框提示找到 2 台设备">
+        <figcaption>真机截图 · 广播找到两台设备；已添加的 ID 会被自动过滤</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/07-select-devices.jpg" alt="设备选择列表，油烟机与干衣机，均为 V3">
+        <figcaption>真机截图 · 手动模式的选择列表，默认全选。本局域网的两台 V3：油烟机 0xB6、干衣机 0xDC</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/zh/08-device-info.jpg" alt="手动设备表单，已填入设备 ID、IP、端口、类型与 V3 协议">
+        <figcaption>真机截图 · 手动设备表单。ID、IP、端口、类型和协议已自动填入；Token/Key 和 Lua 路径要自己补</figcaption>
+      </figure>
+
+      <div class="callout warn">
+        <div class="h">「⏳ 待支持」是什么意思</div>
+        <p>有些设备本地能通，但还没有实体映射。它们仍会以局域网方式添加，只是在设备列表里标成
+        <b>⏳ 待支持</b>，而不是退回 Cloud V1。仓库里的 <code style="white-space:normal;word-break:break-all">docs/guides/AI_DEVICE_GUIDE.md</code>
+        写了怎么收集诊断、怎么贡献映射。</p>
+      </div>
+    </section>
+
+    <section id="entities">
+      <h2><span class="num">05</span>实体与徽标</h2>
+      <p class="sub">一台设备会变成什么，以及怎么读它正在走的通道。</p>
+
+      <p>集成包含这些平台；具体某台机型暴露哪些，取决于它的映射：</p>
+      <p>
+        <span class="pill">binary_sensor</span> <span class="pill">button</span> <span class="pill">climate</span>
+        <span class="pill">cover</span> <span class="pill">fan</span> <span class="pill">humidifier</span>
+        <span class="pill">light</span> <span class="pill">lock</span> <span class="pill">number</span>
+        <span class="pill">select</span> <span class="pill">sensor</span> <span class="pill">switch</span>
+        <span class="pill">text</span> <span class="pill">time</span> <span class="pill">update</span>
+        <span class="pill">vacuum</span> <span class="pill">water_heater</span>
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>徽标</th><th>含义</th><th>延迟 / 依赖</th></tr></thead>
+          <tbody>
+            <tr><td>🖥️ <b>Lan</b></td><td>直接 TCP 连接设备；状态由设备推送，需要轮询的协议再定时查询</td><td>最快；断网也能用</td></tr>
+            <tr><td>☁️ <b>Cloud V2</b></td><td>通过美居读 Thing Model 属性</td><td>看查询间隔；依赖云端</td></tr>
+            <tr><td>☁️ <b>Cloud V1</b></td><td>通过美居读 Lua 状态</td><td>看查询间隔；依赖云端</td></tr>
+            <tr><td>⏳ <b>待支持</b></td><td>本地可达，但暂无映射</td><td>映射补上之前实体有限</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        徽标跟在设备页的型号后面。复式洗衣机（<code>0xD9</code>）是特例：两个筒交替轮询，
+        所以它在选项里有独立的轮询间隔。完整的 38 类机型表以
+        <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener">上游 README</a>
+        为准；常见的有灯具与风扇灯、电动窗帘、空调、洗衣机和干衣机、洗碗机、热水器、油烟机、烤箱、冰箱和扫地机器人。
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>实体</th><th>用途</th></tr></thead>
+          <tbody>
+            <tr><td><code>update</code></td><td>对照 GitHub Release 检查集成版本，可直接在 HA 内下载安装</td></tr>
+            <tr><td><code>sensor</code></td><td>设备状态，以及下面说的云端统计传感器</td></tr>
+            <tr><td><code>climate</code>、<code>water_heater</code></td><td>空调、空气能热水器、燃气与电热水器</td></tr>
+            <tr><td><code>vacuum</code>、<code>lock</code>、<code>cover</code></td><td>扫地机器人、智能门锁、窗帘与晾衣架</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="stats">
+      <h2><span class="num">06</span>云端统计</h2>
+      <p class="sub">与实时状态解耦，本地和云端设备都能用。</p>
+
+      <p>
+        集成会从美居统计接口额外创建一批 <code>sensor</code>。它们按自己的节奏刷新（默认每 6 小时一次），
+        不受设备当前连接方式影响。只有下面这些机型提供：
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>代码</th><th>设备</th><th>统计指标</th><th>单位</th></tr></thead>
+          <tbody>
+            <tr><td><code>0xB6</code></td><td>油烟机</td><td>风机 / 油盒 / 滤网清洁度</td><td>%</td></tr>
+            <tr><td><code>0xAC</code></td><td>空调</td><td>昨日 / 月度 / 年度用电量</td><td>kWh</td></tr>
+            <tr><td><code>0xDB</code></td><td>滚筒洗衣机</td><td>今日 / 本周 / 月度用电量与用水量</td><td>kWh、L</td></tr>
+            <tr><td><code>0xE1</code></td><td>洗碗机</td><td>今日 / 本周 / 月度 / 年度用水量与用电量</td><td>kWh、L</td></tr>
+            <tr><td><code>0xE3</code></td><td>燃气热水器</td><td>今日 / 月度用水量与用气量</td><td>L、m³</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <div class="h">结算延迟是正常的</div>
+        <p>这些数字由美居计算，不是 Home Assistant 本地累计的。部分指标要等云端结算当天数据后才出现，
+        所以空调展示的是<b>昨日</b>用电量。油烟机只开放清洁度，云端没有这一类设备的用电接口。</p>
+      </div>
+    </section>
+
+    <section id="options">
+      <h2><span class="num">07</span>选项</h2>
+      <p class="sub">进集成条目 → <b>配置</b>，下面这些都在这一个菜单里。</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>选项</th><th>作用</th></tr></thead>
+          <tbody>
+            <tr><td>添加设备（本地 / 自动 / 手动）</td><td>以后再添设备。<b>本地</b>只扫局域网，<b>自动</b>登录后按优先级探测，<b>手动</b>自己填参数。</td></tr>
+            <tr><td>更新账号</td><td>改美居账号密码，并重新拉取设备列表。</td></tr>
+            <tr><td>同步云端</td><td>从美居刷新名称、房间、型号，然后重载条目。</td></tr>
+            <tr><td>备份配置</td><td>导出集成配置与设备映射。</td></tr>
+            <tr><td>获取诊断</td><td>下载诊断文件，用于提 Issue。</td></tr>
+            <tr><td>清除缓存</td><td>删掉 Lua 与 JSON 缓存，下次重新下载；当前文件会备份到 <code style="white-space:normal;word-break:break-all">.storage/midea_smart_home-backup</code>。</td></tr>
+            <tr><td>配置轮询间隔时间</td><td>按设备设置：本地轮询（关 / 1–30 秒）、云端查询（3–30 秒）、<code>0xD9</code> 双筒间隔（1–5 秒）。</td></tr>
+            <tr><td>配置通知</td><td>设备离线、恢复在线时是否发持久通知。</td></tr>
+            <tr><td>配置更新检查</td><td>关 / 12 小时 / 24 小时检查 GitHub Release。无论此设置如何，每次重启都会检查一次。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">「清除缓存」不是重置</div>
+        <p>它只删下载的协议文件，不动配置条目。如果条目本身坏了，先删条目重新添加；
+        想要一份全新的 Lua，再顺手清缓存。</p>
+      </div>
+    </section>
+
+    <section id="verify">
+      <h2><span class="num">08</span>验证</h2>
+      <p class="sub">三项检查，把「装上了」和「能用了」分开。</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>检查</th><th>位置</th><th>预期</th></tr></thead>
+          <tbody>
+            <tr><td>条目存在</td><td>设置 → 设备与服务</td><td><b>Midea Smart Home</b> 条目，名如 <code>Midea | …</code>，没有「设置失败」标记</td></tr>
+            <tr><td>通道正确</td><td>设备页 → 型号行</td><td>同网段设备显示 🖥️ Lan；只能走云端的显示 ☁️</td></tr>
+            <tr><td>状态会动</td><td>设备页或概览</td><td>拨开关、改温度后，在一个轮询周期内反映出来</td></tr>
+            <tr><td>没有导入错误</td><td>设置 → 系统 → 日志</td><td>没有 <code>No module named 'lupa'</code>，没有反复重连的 traceback</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>要看集成自己的判断，把它的日志级别调高：</p>
+      <div class="code">
+        <pre>logger:
+  default: warning
+  logs:
+    custom_components.midea_smart_home: debug</pre>
+      </div>
+      <p class="note">日志带模块前缀（<code>[cloud]</code>、<code>[device]</code>、<code>[coord]</code>、<code>[config_flow]</code>），设备相关日志还会带设备名。按这些前缀过滤，比整份日志往下翻省事。</p>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="num">09</span>排障表</h2>
+      <p class="sub">先对症状。大多数失败是网络可达性，不是集成本身。</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>症状</th><th>可能原因</th><th>处理</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>一台设备都搜不到</td>
+              <td>广播被拦、不同网段、设备没通电，或没绑到账号下</td>
+              <td>把<b>扫描地址</b>改成路由器 IP 或设备 IP；换<b>单播</b>；确认设备在美居 App 里且同一 VLAN</td>
+            </tr>
+            <tr>
+              <td>V3 的 token/key 是空的</td>
+              <td>HA 访问不到美居 API</td>
+              <td>在 HA 容器里解析并连通 <code>mapp.appsmb.com</code>；检查 DNS 与 443 出站，再重试流程</td>
+            </tr>
+            <tr>
+              <td>设备是 V2 <code>0x0110</code>，提示不支持 TCP 通信</td>
+              <td>较新的 V2 广播没有可用的本地控制</td>
+              <td>用混合模式，让它以 Cloud V2 接入；不要强行选局域网</td>
+            </tr>
+            <tr>
+              <td>点「添加集成」一直转圈，最后报错</td>
+              <td><code>lupa</code> 装不上（PyPI / DNS）</td>
+              <td>看<b>设置 → 系统 → 日志</b>里的 <code>uv pip install</code>；修好 DNS 或等网络恢复再试。组件本身还在</td>
+            </tr>
+            <tr>
+              <td>加完过一阵就离线</td>
+              <td>DHCP 给设备换了 IP，或 6444 端口被拦</td>
+              <td>给设备固定租约/静态 IP；在 HA 宿主机上 <code>nc -z &lt;ip&gt; 6444</code> 验证</td>
+            </tr>
+            <tr>
+              <td>重复设备或幽灵设备</td>
+              <td>旧条目还占着同一个设备 ID</td>
+              <td>删掉旧配置条目 → <b>清除缓存</b> → 重新添加</td>
+            </tr>
+            <tr>
+              <td>云端统计一直空着</td>
+              <td>该机型没有统计接口，或当天还没结算</td>
+              <td>等 6 小时刷新；确认机型在上面的表里</td>
+            </tr>
+            <tr>
+              <td>添加对话框里没有 Midea Smart Home</td>
+              <td>目录多套了一层、Core 版本太低，或没重启</td>
+              <td>确认 <code style="white-space:normal;word-break:break-all">/config/custom_components/midea_smart_home/manifest.json</code> 存在；重启 Core；看启动日志里的警告行</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout danger">
+        <div class="h">提 Issue 前先备好材料</div>
+        <p>用选项里的<b>获取诊断</b>导出文件，再配一段同一时间段的日志。
+        公开发布前删掉 token、key、账号和局域网 IP。</p>
+      </div>
+    </section>
+
+    <section id="refs">
+      <h2><span class="num">10</span>参考来源</h2>
+      <ul>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home" target="_blank" rel="noopener">Cyborg2017/midea_smart_home</a> —— 源码、Issue 与默认分支。</li>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code> 上的 README</a> —— 本页使用的功能列表与支持机型表。</li>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/SETUP_GUIDE.md" target="_blank" rel="noopener">配置指南</a> 与 <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/AI_DEVICE_GUIDE.md" target="_blank" rel="noopener">AI 适配指南</a> —— 上游流程与映射方法。</li>
+        <li><a href="https://hacs.xyz/docs/faq/custom_repositories/" target="_blank" rel="noopener">HACS · 自定义存储库</a> —— 方法 A 背后的那个对话框。</li>
+        <li><a href="https://developers.home-assistant.io/docs/creating_integration_manifest/" target="_blank" rel="noopener">Home Assistant · 集成 manifest</a> —— 依赖、版本与配置流程规则。</li>
+        <li>相关项目：<a href="https://github.com/sususweet/midea_auto_cloud" target="_blank" rel="noopener">midea_auto_cloud</a>、<a href="https://github.com/wuwentao/midea_ac_lan" target="_blank" rel="noopener">midea_ac_lan</a>、<a href="https://github.com/midea-lan/midea-local" target="_blank" rel="noopener">midea-local</a>。</li>
+      </ul>
+
+      <div class="pager">
+        <a href="/zh/homeassistant/wlan/">
+          <div class="dir">← 上一篇</div>
+          <div class="ttl">添加 WLAN</div>
+        </a>
+        <a href="/zh/homeassistant/">
+          <div class="dir">分类</div>
+          <div class="ttl">全部 Home Assistant 指南</div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="page">
+      <p>在 R69MAX（RK3528）上实测：Home Assistant OS <code>19.0.dev0</code>、HA Core <code>2026.11.1</code>，<b>Midea Smart Home 26.11.1</b>（<code>feat/cloud-hybrid</code>）。局域网发现两台 V3 设备。美居账号相关界面为真机截图；制作本页时没有输入任何账号密码，因此实体行为与统计以集成自身文档为准。</p>
+    </footer>
+
+  </main>
+</div>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/homeassistant/midea/">English</a>
+    <a href="/zh/homeassistant/">全部指南</a>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.code').forEach(function (box) {
+    var btn = document.createElement('button');
+    btn.className = 'copy';
+    btn.type = 'button';
+    btn.textContent = '复制';
+    btn.addEventListener('click', function () {
+      var pre = box.querySelector('pre');
+      var text = pre.innerText.replace(/^\s*#.*$/gm, '').trim();
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('done'); }, 1600);
+      }).catch(function () {
+        btn.textContent = '失败';
+        setTimeout(function () { btn.textContent = '复制'; }, 1600);
+      });
+    });
+    box.appendChild(btn);
+  });
+</script>
+</body>
+</html>

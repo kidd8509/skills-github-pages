@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Midea Smart Home · Stoepfarm</title>
+<meta name="description" content="Install and configure the Midea Smart Home custom integration on Home Assistant OS: HACS or manual install, LAN / hybrid / manual device setup, entities, cloud statistics and troubleshooting.">
+<link rel="alternate" hreflang="en" href="/homeassistant/midea/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/midea/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/midea/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/homeassistant/midea/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/midea/" aria-current="true">EN</a>
+      <a href="/zh/homeassistant/midea/">中文</a>
+    </div>
+  </div>
+</header>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="crumb"><a href="/">Stoepfarm</a> ／ <a href="/homeassistant/">Home Assistant</a> ／ Guide</div>
+    <h1>Midea Smart Home</h1>
+    <p class="lede">
+      Local control for Midea appliances, with the Meiju cloud as a fallback rather than a
+      requirement. This guide installs the custom integration, adds the first appliance, and
+      explains what each connection badge, entity and statistic actually means.
+    </p>
+    <div class="facts">
+      <span class="fact">Devices <b>38 families</b></span>
+      <span class="fact">Path <b>Settings → Devices &amp; services</b></span>
+      <span class="fact">Install <b>HACS or manual</b></span>
+      <span class="fact">Core <b>2026.11.1</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="toc" aria-label="Contents">
+    <p class="t">On this page</p>
+    <ol>
+      <li><a href="#tldr">Three steps</a></li>
+      <li><a href="#how">How it connects</a></li>
+      <li><a href="#prereq">Before you start</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#add">Add devices</a></li>
+      <li><a href="#entities">Entities and badges</a></li>
+      <li><a href="#stats">Cloud statistics</a></li>
+      <li><a href="#options">Options</a></li>
+      <li><a href="#verify">Verify</a></li>
+      <li><a href="#trouble">Troubleshooting</a></li>
+      <li><a href="#refs">References</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+      <div class="callout info" style="margin-top:0">
+        <div class="h">What was tested here</div>
+        <p>Installed on the R69MAX (RK3528) Home Assistant OS box, HA Core <code>2026.11.1</code>. The component is <b>Midea Smart Home 26.11.1</b> from the <code>feat/cloud-hybrid</code> branch, copied in manually because this system does not run HACS. The LAN scan found two V3 appliances — a range hood (<code>0xB6</code>) and a clothes dryer (<code>0xDC</code>). The Meiju sign-in screens are live captures; no account credentials were submitted while writing this page, so the entity, statistics and options sections are documented from the integration itself and labelled where that matters.</p>
+      </div>
+
+    <section id="tldr">
+      <h2><span class="num">00</span>Three steps</h2>
+      <p class="sub">The whole install, if nothing goes wrong.</p>
+      <div class="tldr">
+        <div class="card">
+          <div class="k">Step 1</div>
+          <div class="v">Put <code>midea_smart_home</code> inside <code>/config/custom_components/</code> and restart Home Assistant — or let HACS do both.</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 2</div>
+          <div class="v">Go to <b>Settings → Devices &amp; services → Add integration</b> and search for <b>Midea Smart Home</b>.</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 3</div>
+          <div class="v">Sign in with the Meiju account, scan the LAN, tick the appliances. V3 models receive their token and key during the flow.</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">The account is not optional for local control</div>
+        <p>Even in LAN-only mode the flow asks for the Meiju account. That is how it obtains the device list, the <code>token</code>/<code>key</code> used by V3 encryption, and the Lua protocol file. After setup, control traffic stays on the LAN; the account is not used as a relay.</p>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2><span class="num">01</span>How it connects</h2>
+      <p class="sub">One integration, three channels. Setup probes them in a fixed order and records the winner in the config entry.</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Channel</th><th>State comes from</th><th>Control goes through</th><th>Used when</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>☁️ Cloud V2</b></td>
+              <td>Meiju Thing Model V2 polling</td>
+              <td>Cloud property writes</td>
+              <td>The appliance is not on the LAN, or its local protocol is unsupported</td>
+            </tr>
+            <tr>
+              <td><b>🖥️ LAN</b></td>
+              <td>Device push + periodic polling</td>
+              <td>Direct TCP to the appliance</td>
+              <td>Preferred: lowest latency, works without internet</td>
+            </tr>
+            <tr>
+              <td><b>☁️ Cloud V1</b></td>
+              <td>Meiju Lua state query</td>
+              <td>Meiju Lua control API</td>
+              <td>Last resort when both above fail</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        The probe order is <b>Cloud V2 → LAN → Cloud V1</b>. The chosen channel is written into the
+        config entry and shown as a badge next to the model on the device page, so you can tell at a
+        glance whether a device is being polled locally or through the cloud. Cloud-only appliances
+        exist: the smart fish tank <code>0x58</code> is Cloud V2 only and has no local TCP control.
+      </p>
+
+      <div class="callout info">
+        <div class="h">LAN does not mean “no cloud at all”</div>
+        <p>Cloud is used at setup time and for the optional statistics sensors. Day-to-day switch, climate and sensor traffic for a LAN device goes straight to the appliance over TCP — port <code>6444</code> by default.</p>
+      </div>
+    </section>
+
+    <section id="prereq">
+      <h2><span class="num">02</span>Before you start</h2>
+      <ul class="check">
+        <li><b>Home Assistant 2025.12.4 or newer.</b> That is the integration's stated requirement; this box runs Core <code>2026.11.1</code> on HAOS <code>19.0.dev0</code>.</li>
+        <li>A <b>Meiju (美的美居) account</b> with the appliances already bound in the phone app. The integration reads the same account; it does not pair appliances itself.</li>
+        <li><b>Same L2 network.</b> Discovery uses a broadcast; HA and the appliances must be on the same subnet unless you scan by IP (see below).</li>
+        <li>An <b>owner/admin account</b> in Home Assistant. Adding an integration is an admin action.</li>
+        <li><b>Internet access from Home Assistant</b> for the first setup: Python requirements (<code>lupa</code>, <code>pycryptodome</code>) install from PyPI, and the Meiju API is used for login and token retrieval.</li>
+        <li>Optional: <b>HACS</b>. Not required — the manual path is fully supported and is what this box uses.</li>
+      </ul>
+    </section>
+
+    <section id="install">
+      <h2><span class="num">03</span>Install</h2>
+      <p class="sub">Pick one path. Both end with the same folder layout and a Core restart.</p>
+
+      <h3>Method A: HACS custom repository</h3>
+      <ol class="steps">
+        <li>
+          <span class="st">Open HACS → Integrations</span>
+          In Home Assistant, go to <b>HACS</b>, select <b>Integrations</b>, open the <b>⋮</b> menu and choose <b>Custom repositories</b>.
+        </li>
+        <li>
+          <span class="st">Add the repository</span>
+          URL <code style="white-space:normal;word-break:break-all">https://github.com/Cyborg2017/midea_smart_home</code>, category <b>Integration</b>, then <b>Add</b>.
+        </li>
+        <li>
+          <span class="st">Download and restart</span>
+          Search for <b>Midea Smart Home</b>, open it, choose <b>Download</b>, then restart Home Assistant.
+        </li>
+      </ol>
+      <p class="note">HACS installs the repository's default branch. This guide was written against <code>feat/cloud-hybrid</code> <code>26.11.1</code>; the default branch may be a little newer, and the setup screens can differ in wording.</p>
+
+      <h3>Method B: manual copy (used here)</h3>
+      <p>Use this when HACS is not installed, or when you need a specific branch rather than the default. The source for this page is <a href="https://github.com/Cyborg2017/midea_smart_home/tree/feat/cloud-hybrid" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code></a>.</p>
+
+      <div class="code">
+        <pre><span class="c"># on your workstation — take the branch, not the default checkout</span>
+git clone -b feat/cloud-hybrid https://github.com/Cyborg2017/midea_smart_home.git
+<span class="c"># copy only the component directory to HAOS (SSH as root)</span>
+scp -r midea_smart_home/custom_components/midea_smart_home \
+  root@<span class="s">192.168.3.168</span>:/mnt/data/supervisor/homeassistant/custom_components/</pre>
+      </div>
+
+      <div class="callout danger">
+        <div class="h">Copy the component, not the repository</div>
+        <p>The destination must be <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>. A common mistake is copying the whole cloned repository, which produces <code>custom_components/midea_smart_home/midea_smart_home/…</code> and a “cannot find integration” error. If <code>custom_components</code> does not exist yet, create it first.</p>
+      </div>
+
+      <p>
+        On HAOS the host path <code style="white-space:normal;word-break:break-all">/mnt/data/supervisor/homeassistant/</code> is the Core container's
+        <code>/config</code>; either side works. Then restart Core and wait for the web UI to return:
+      </p>
+
+      <div class="code">
+        <pre>ha core restart
+<span class="c"># the UI is back when http://homeassistant.local/ answers again</span></pre>
+      </div>
+
+      <h3>Check that Home Assistant found it</h3>
+      <p>
+        Open <b>Settings → Devices &amp; services → Add integration</b> and search for <b>Midea</b>.
+        The custom integration is listed as <b>Midea Smart Home</b> with a puzzle-piece icon (the
+        other, plain “Midea” entry is a different, built-in integration).
+      </p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/01-integrations.jpg" alt="Settings, Devices and services page with the Add integration button in the bottom right">
+        <figcaption>Live capture · Settings → Devices &amp; services. Add integration is bottom right; the discovered cards are other devices on this LAN</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/02-search.jpg" alt="Add integration dialog filtered on Midea, showing Midea Smart Home with a puzzle icon">
+        <figcaption>Live capture · the integration is installed when it appears in the brand list. The puzzle icon marks a custom component</figcaption>
+      </figure>
+
+      <div class="callout info">
+        <div class="h">The first click can take a minute</div>
+        <p>The config flow imports <code>lupa</code>, which Home Assistant installs the first time the
+        flow starts. On this box that meant a “Starting the Midea Smart Home configuration wizard”
+        spinner for roughly two minutes while <code>lupa 2.8</code> downloaded. Later attempts are instant.</p>
+      </div>
+    </section>
+
+    <section id="add">
+      <h2><span class="num">04</span>Add devices</h2>
+      <p class="sub">The integration offers three entry modes. Hybrid is the right default; the other two exist for a reason.</p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/03-setup-menu.jpg" alt="Midea Smart Home setup dialog with LAN, hybrid and manual options">
+        <figcaption>Live capture · three ways in. LAN probes only locally, hybrid probes cloud then LAN, manual skips the account entirely</figcaption>
+      </figure>
+
+      <h3>Hybrid mode (recommended)</h3>
+      <ol class="steps">
+        <li>
+          <span class="st">Open the sign-in form</span>
+          In <b>Settings → Devices &amp; services</b>, choose <b>Add integration</b>, search
+          <b>Midea Smart Home</b>, then pick <b>☁️ Hybrid Mode</b>.
+        </li>
+        <li>
+          <span class="st">Enter the Meiju account and scan settings</span>
+          Same phone number or email as the Meiju app. <b>Scan Address</b> defaults to <code>auto</code>;
+          <b>Scan Mode</b> defaults to <code>Broadcast</code>. Leave both alone for a normal flat LAN.
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/midea/en/04-hybrid-form.jpg" alt="Hybrid mode form with Meiju account, password, scan address and scan mode">
+            <figcaption>Live capture · hybrid sign-in. The password is only used to obtain tokens and the device list</figcaption>
+          </figure>
+        </li>
+        <li>
+          <span class="st">Let it scan, then pick appliances</span>
+          After login the flow probes every appliance and prefilters the ones already configured.
+          The picker lists each candidate with its type and protocol, and starts with all of them ticked.
+        </li>
+        <li>
+          <span class="st">Let it fetch token and key</span>
+          V3 devices are encrypted with a per-device <code>token</code> and <code>key</code>. The flow
+          retrieves them from the Meiju API while it adds the appliance. V1/V2 devices skip this step.
+        </li>
+        <li>
+          <span class="st">Finish</span>
+          The config entry is named <code>Midea | {account} | {home name}</code>. The appliances appear as
+          devices, with their entities grouped underneath.
+        </li>
+      </ol>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Scan Address</th><th>What it does</th><th>When to use it</th></tr></thead>
+          <tbody>
+            <tr><td><code>auto</code></td><td>Detects the interface and scans its subnet</td><td>Default; flat LAN</td></tr>
+            <tr><td>Router IP, e.g. <code>192.168.3.1</code></td><td>Scans the whole <code>/24</code></td><td>Broadcast is filtered or devices are on Wi-Fi</td></tr>
+            <tr><td>Device IP, e.g. <code>192.168.3.153</code></td><td>Probes a single appliance</td><td>One stubborn device; also the fastest retry</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Broadcast is quick but relies on the appliance answering a UDP broadcast. If the list is repeatedly incomplete, switch <b>Scan Mode</b> to <b>Unicast</b> and expect the scan to take longer.</p>
+
+      <h3>LAN mode</h3>
+      <p>
+        The same form and the same account, but only the local probe runs: no Cloud V2, no Cloud V1
+        fallback. Choose it when you want to be certain that nothing is added through the cloud and
+        are willing to lose the appliances that only speak cloud.
+      </p>
+
+      <h3>Manual mode (no account)</h3>
+      <p>
+        Manual mode never logs in. It scans the LAN for the device ID, IP, type and protocol, then asks
+        you for the missing pieces: <b>token</b>, <b>key</b> and the full path to the Lua protocol file.
+        Useful for an isolated network, for a device already documented elsewhere, or when the Meiju
+        account cannot be used.
+      </p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/05-manual-scan.jpg" alt="Manual add device scan form with scan address and scan mode">
+        <figcaption>Live capture · manual mode starts with the same LAN scan, without any cloud login</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/06-scan-result.jpg" alt="Manual add device dialog reporting two devices found">
+        <figcaption>Live capture · the broadcast found both appliances; already-added IDs are filtered out</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/07-select-devices.jpg" alt="Device selection list with a range hood and a clothes dryer, both V3">
+        <figcaption>Live capture · the manual picker, pre-ticked. The two V3 appliances on this LAN: range hood 0xB6 and clothes dryer 0xDC</figcaption>
+      </figure>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/08-device-info.jpg" alt="Manual device form prefilled with device ID, IP, port, type and protocol V3">
+        <figcaption>Live capture · manual device form. ID, IP, port, type and protocol are prefilled; token/key and the Lua path are on you</figcaption>
+      </figure>
+
+      <div class="callout warn">
+        <div class="h">“⏳ Pending support”</div>
+        <p>Some appliances answer locally but have no entity mapping yet. They are added over LAN and
+        tagged <b>⏳ Pending support</b> in the device list instead of falling back to Cloud V1. The
+        repository's <code style="white-space:normal;word-break:break-all">docs/guides/AI_DEVICE_GUIDE.md</code> explains how to collect diagnostics and
+        contribute a mapping.</p>
+      </div>
+    </section>
+
+    <section id="entities">
+      <h2><span class="num">05</span>Entities and badges</h2>
+      <p class="sub">What a device turns into, and how to read the channel it is using.</p>
+
+      <p>The integration ships these platforms. Which of them a given appliance exposes depends on its mapping:</p>
+      <p>
+        <span class="pill">binary_sensor</span> <span class="pill">button</span> <span class="pill">climate</span>
+        <span class="pill">cover</span> <span class="pill">fan</span> <span class="pill">humidifier</span>
+        <span class="pill">light</span> <span class="pill">lock</span> <span class="pill">number</span>
+        <span class="pill">select</span> <span class="pill">sensor</span> <span class="pill">switch</span>
+        <span class="pill">text</span> <span class="pill">time</span> <span class="pill">update</span>
+        <span class="pill">vacuum</span> <span class="pill">water_heater</span>
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Badge</th><th>Meaning</th><th>Latency / dependency</th></tr></thead>
+          <tbody>
+            <tr><td>🖥️ <b>Lan</b></td><td>Direct TCP to the appliance; state pushed by the device, plus polling where the protocol needs it</td><td>Fastest; works if the internet is down</td></tr>
+            <tr><td>☁️ <b>Cloud V2</b></td><td>Thing Model properties through Meiju</td><td>Polling interval; needs the cloud</td></tr>
+            <tr><td>☁️ <b>Cloud V1</b></td><td>Lua state through Meiju</td><td>Polling interval; needs the cloud</td></tr>
+            <tr><td>⏳ <b>Pending support</b></td><td>LAN reachable, no mapping yet</td><td>Entities are limited until a mapping lands</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        The badge follows the model name on the device page. A twin-drum washer (<code>0xD9</code>)
+        is a special case: its two drums are polled alternately, which is why it has its own polling
+        interval in the options. The full 38-family matrix is maintained in the
+        <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener">upstream README</a>;
+        the common ones are lights and fan lights, curtains, air conditioners, washers and dryers,
+        dishwashers, water heaters, hoods, ovens, fridges and robot vacuums.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Entity</th><th>What it is for</th></tr></thead>
+          <tbody>
+            <tr><td><code>update</code></td><td>Integration version check against GitHub Releases; can download and install from inside HA</td></tr>
+            <tr><td><code>sensor</code></td><td>State, plus the cloud statistics sensors described below</td></tr>
+            <tr><td><code>climate</code>, <code>water_heater</code></td><td>Air conditioners, heat pumps, gas and electric water heaters</td></tr>
+            <tr><td><code>vacuum</code>, <code>lock</code>, <code>cover</code></td><td>Robot vacuums, smart locks, curtains and drying racks</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="stats">
+      <h2><span class="num">06</span>Cloud statistics</h2>
+      <p class="sub">Separate from live state, and available for both LAN and cloud devices.</p>
+
+      <p>
+        The integration creates additional <code>sensor</code> entities from the Meiju statistics API.
+        They refresh on their own schedule (default: every 6 hours) and are not driven by the device's
+        live connection. Only the appliance families below expose them:
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Code</th><th>Appliance</th><th>Metrics</th><th>Unit</th></tr></thead>
+          <tbody>
+            <tr><td><code>0xB6</code></td><td>Range hood</td><td>Fan / oil cup / filter cleanliness</td><td>%</td></tr>
+            <tr><td><code>0xAC</code></td><td>Air conditioner</td><td>Yesterday / month / year energy</td><td>kWh</td></tr>
+            <tr><td><code>0xDB</code></td><td>Front-load washer</td><td>Today / week / month energy and water</td><td>kWh, L</td></tr>
+            <tr><td><code>0xE1</code></td><td>Dishwasher</td><td>Today / week / month / year energy and water</td><td>kWh, L</td></tr>
+            <tr><td><code>0xE3</code></td><td>Gas water heater</td><td>Today / month water and gas</td><td>L, m³</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout info">
+        <div class="h">Settlement lag is normal</div>
+        <p>The numbers are calculated by Meiju, not by Home Assistant. Some values only appear after
+        the cloud settles the day, which is why air conditioners report <b>yesterday's</b> energy rather
+        than today's. A hood exposes cleanliness only — the cloud has no energy API for that family.</p>
+      </div>
+    </section>
+
+    <section id="options">
+      <h2><span class="num">07</span>Options</h2>
+      <p class="sub">Open the integration entry → <b>Configure</b>. Everything below lives there.</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>Add device (LAN / auto / manual)</td><td>Adds more appliances later. <b>LAN</b> scans locally, <b>auto</b> logs in and probes in priority order, <b>manual</b> takes the details by hand.</td></tr>
+            <tr><td>Update account</td><td>Changes the Meiju credentials and re-reads the device list.</td></tr>
+            <tr><td>Sync cloud</td><td>Refreshes names, rooms and model numbers from Meiju, then reloads the entry.</td></tr>
+            <tr><td>Backup configuration</td><td>Exports the integration config and device mappings.</td></tr>
+            <tr><td>Fetch diagnostics</td><td>Downloads a diagnostics file for an issue report.</td></tr>
+            <tr><td>Clear cache</td><td>Removes the Lua and JSON caches; they are downloaded again. Current files are backed up to <code style="white-space:normal;word-break:break-all">.storage/midea_smart_home-backup</code>.</td></tr>
+            <tr><td>Configure polling</td><td>Per-device intervals: local polling (off, 1–30 s), cloud query (3–30 s), and the <code>0xD9</code> twin-drum interval (1–5 s).</td></tr>
+            <tr><td>Configure notifications</td><td>Whether to send a persistent notification when an appliance goes offline or comes back.</td></tr>
+            <tr><td>Configure update check</td><td>Off / 12 h / 24 h GitHub release check. A check also runs on every restart regardless of this setting.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">Clear cache is not “reset everything”</div>
+        <p>It removes downloaded protocol files, not the config entry. If you are chasing a broken entry,
+        delete the entry and add it again — then clear the cache if you also want a fresh Lua download.</p>
+      </div>
+    </section>
+
+    <section id="verify">
+      <h2><span class="num">08</span>Verify</h2>
+      <p class="sub">Three checks that separate “installed” from “working”.</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Check</th><th>Where</th><th>Expected</th></tr></thead>
+          <tbody>
+            <tr><td>Entry exists</td><td>Settings → Devices &amp; services</td><td><b>Midea Smart Home</b> entry named <code>Midea | …</code>, no “Failed setup” badge</td></tr>
+            <tr><td>Channel is correct</td><td>Device page → model line</td><td>🖥️ Lan for a same-subnet appliance; ☁️ if it only speaks cloud</td></tr>
+            <tr><td>State moves</td><td>Device page or Overview</td><td>Toggling a switch or changing a setpoint is reflected within the polling interval</td></tr>
+            <tr><td>No import errors</td><td>Settings → System → Logs</td><td>No <code>No module named 'lupa'</code>, no repeated reconnect tracebacks</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>To see the integration's own reasoning, raise its log level:</p>
+      <div class="code">
+        <pre>logger:
+  default: warning
+  logs:
+    custom_components.midea_smart_home: debug</pre>
+      </div>
+      <p class="note">Log lines carry a module prefix (<code>[cloud]</code>, <code>[device]</code>, <code>[coord]</code>, <code>[config_flow]</code>) and, for device traffic, the appliance name in brackets — filter on those rather than scrolling the whole file.</p>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="num">09</span>Troubleshooting</h2>
+      <p class="sub">Match the symptom. Most failures are network reachability, not the integration.</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>No appliances found</td>
+              <td>Broadcast blocked, different subnet, appliance powered off or not bound to the account</td>
+              <td>Set <b>Scan Address</b> to the router IP or the appliance IP; switch to <b>Unicast</b>; confirm the device is in the Meiju app and on the same VLAN</td>
+            </tr>
+            <tr>
+              <td>V3 token/key comes back empty</td>
+              <td>Meiju API unreachable from HA</td>
+              <td>From the HA container, resolve and reach <code>mapp.appsmb.com</code>; check DNS and outbound 443, then retry the flow</td>
+            </tr>
+            <tr>
+              <td>Device is V2 <code>0x0110</code> and “TCP communication is not supported”</td>
+              <td>The newer V2 broadcast carries no usable local control</td>
+              <td>Use hybrid mode so the appliance is added as Cloud V2; do not force LAN</td>
+            </tr>
+            <tr>
+              <td>“Add integration” spins and then errors</td>
+              <td><code>lupa</code> could not install (PyPI/DNS)</td>
+              <td>Check <b>Settings → System → Logs</b> for <code>uv pip install</code>; fix DNS or retry when the network is back. The component stays installed</td>
+            </tr>
+            <tr>
+              <td>Added, then offline</td>
+              <td>DHCP handed the appliance a new IP, or port 6444 is filtered</td>
+              <td>Pin a lease/static IP for the appliance; verify <code>nc -z &lt;ip&gt; 6444</code> from the HA host</td>
+            </tr>
+            <tr>
+              <td>Duplicate or ghost devices</td>
+              <td>An earlier entry still holds the same device ID</td>
+              <td>Remove the old config entry, run <b>Clear cache</b>, then add again</td>
+            </tr>
+            <tr>
+              <td>Cloud statistics stay empty</td>
+              <td>The model has no statistics API, or the day has not settled yet</td>
+              <td>Wait for the 6-hour refresh; confirm the appliance family is in the table above</td>
+            </tr>
+            <tr>
+              <td>No “Midea Smart Home” in the add dialog</td>
+              <td>Folder nesting, wrong Core version, or Home Assistant not restarted</td>
+              <td>Confirm <code style="white-space:normal;word-break:break-all">/config/custom_components/midea_smart_home/manifest.json</code> exists; restart Core; check the startup warning line</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout danger">
+        <div class="h">Report with the right material</div>
+        <p>Before opening an issue, use <b>Fetch diagnostics</b> in the options, then attach the file
+        plus a log excerpt covering the same timestamp. Strip tokens, keys, account names and LAN IPs
+        before posting publicly.</p>
+      </div>
+    </section>
+
+    <section id="refs">
+      <h2><span class="num">10</span>References</h2>
+      <ul>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home" target="_blank" rel="noopener">Cyborg2017/midea_smart_home</a> — source, issues and the default branch.</li>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener">README on <code>feat/cloud-hybrid</code></a> — the feature list and supported-device matrix used here.</li>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/SETUP_GUIDE.md" target="_blank" rel="noopener">Setup guide</a> and <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/AI_DEVICE_GUIDE.md" target="_blank" rel="noopener">AI device guide</a> — upstream walkthrough and mapping workflow.</li>
+        <li><a href="https://hacs.xyz/docs/faq/custom_repositories/" target="_blank" rel="noopener">HACS · Custom repositories</a> — the exact dialog behind Method A.</li>
+        <li><a href="https://developers.home-assistant.io/docs/creating_integration_manifest/" target="_blank" rel="noopener">Home Assistant · Integration manifest</a> — requirements, version and config-flow rules.</li>
+        <li>Prior art: <a href="https://github.com/sususweet/midea_auto_cloud" target="_blank" rel="noopener">midea_auto_cloud</a>, <a href="https://github.com/wuwentao/midea_ac_lan" target="_blank" rel="noopener">midea_ac_lan</a>, <a href="https://github.com/midea-lan/midea-local" target="_blank" rel="noopener">midea-local</a>.</li>
+      </ul>
+
+      <div class="pager">
+        <a href="/homeassistant/wlan/">
+          <div class="dir">← Previous</div>
+          <div class="ttl">Adding WLAN</div>
+        </a>
+        <a href="/homeassistant/">
+          <div class="dir">Category</div>
+          <div class="ttl">All Home Assistant guides</div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="page">
+      <p>Tested on an R69MAX (RK3528) running Home Assistant OS <code>19.0.dev0</code>, HA Core <code>2026.11.1</code>, with <b>Midea Smart Home 26.11.1</b> from <code>feat/cloud-hybrid</code>. Discovery found two V3 appliances on the LAN. The Meiju account steps are live captures; no account credentials were entered while producing this page, so entity behaviour and statistics are documented from the integration's own sources.</p>
+    </footer>
+
+  </main>
+</div>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/zh/homeassistant/midea/">简体中文版本</a>
+    <a href="/homeassistant/">All guides</a>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.code').forEach(function (box) {
+    var btn = document.createElement('button');
+    btn.className = 'copy';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var pre = box.querySelector('pre');
+      var text = pre.innerText.replace(/^\s*#.*$/gm, '').trim();
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1600);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
+      });
+    });
+    box.appendChild(btn);
+  });
+</script>
+</body>
+</html>
