@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Midea Smart Home · Stoepfarm</title>
-<meta name="description" content="Install and configure the Midea Smart Home custom integration on Home Assistant OS: Marketplace install, LAN / hybrid / manual device setup, entities, cloud statistics and troubleshooting.">
+<meta name="description" content="Install and configure the Midea Smart Home custom integration on Home Assistant OS: Marketplace or manual copy install, LAN / hybrid / manual device setup, entities, cloud statistics and troubleshooting.">
 <link rel="alternate" hreflang="en" href="/homeassistant/midea/">
 <link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/midea/">
 <link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/midea/">
@@ -40,7 +40,7 @@
     <div class="facts">
       <span class="fact">Devices <b>38 families</b></span>
       <span class="fact">Path <b>Settings → Devices &amp; services</b></span>
-      <span class="fact">Install <b>Marketplace</b></span>
+      <span class="fact">Install <b>Marketplace or manual</b></span>
       <span class="fact">Core <b>2026.11.1</b></span>
     </div>
   </div>
@@ -74,11 +74,11 @@
       <div class="tldr">
         <div class="card">
           <div class="k">Step 1</div>
-          <div class="v">Open <b>Settings → Marketplace</b>, choose <b>Add from link</b>, and paste the repository URL.</div>
+          <div class="v">Install it from the <b>Marketplace</b>, or copy the component folder into <code>custom_components</code> by hand.</div>
         </div>
         <div class="card">
           <div class="k">Step 2</div>
-          <div class="v">Connect GitHub when asked, install the repository, then restart Core.</div>
+          <div class="v">Restart Core.</div>
         </div>
         <div class="card">
           <div class="k">Step 3</div>
@@ -143,14 +143,15 @@
         <li><b>Same L2 network.</b> Discovery uses a broadcast; HA and the appliances must be on the same subnet unless you scan by IP (see below).</li>
         <li>An <b>owner/admin account</b> in Home Assistant. Adding an integration is an admin action.</li>
         <li><b>Internet access from Home Assistant</b> for the first setup: Python requirements (<code>lupa</code>, <code>pycryptodome</code>) install from PyPI, and the Meiju API is used for login and token retrieval.</li>
-        <li>A <b>GitHub account</b> for the Marketplace connection: adding a repository that is not in the catalog asks you to confirm a one-time code on GitHub.</li>
+        <li>A <b>GitHub account</b> only for the Marketplace route. The manual route needs no GitHub login, but it does need a way into <code>/config</code> — Samba, File editor, or SSH.</li>
       </ul>
     </section>
 
     <section id="install">
       <h2><span class="num">03</span>Install</h2>
-      <p class="sub">On Home Assistant 2026.11 the integration comes from the native Marketplace. The Marketplace handles the download and the restart.</p>
+      <p class="sub">Two routes to the same folder: the native Marketplace, or a manual copy for when a GitHub device code is not available.</p>
 
+      <h3>Method A: Marketplace (recommended)</h3>
       <ol class="steps">
         <li>
           <span class="st">Open Settings → Marketplace</span>
@@ -184,6 +185,55 @@
           finish. The integration does not appear in <b>Add integration</b> until that restart.
         </li>
       </ol>
+
+      <h3>Method B: manual copy (no GitHub device code)</h3>
+      <p>
+        Use this when the customer has no GitHub account, cannot complete the device-code step, or
+        needs a specific branch or tag. The repository is public, so the ZIP downloads in a browser
+        without signing in.
+      </p>
+
+      <ol class="steps">
+        <li>
+          <span class="st">Get the component folder</span>
+          Download the repository ZIP from GitHub and unzip it — the folder you need is
+          <code>custom_components/midea_smart_home</code>. The release page also publishes a
+          <code>midea_smart_home.zip</code> asset. This box was installed from
+          <code>feat/cloud-hybrid</code> <code>26.11.1</code>; a release ZIP gives the current version.
+        </li>
+        <li>
+          <span class="st">Put it inside custom_components</span>
+          On HAOS the config folder is exposed in three ways: the <b>Samba</b> share <code>config</code>,
+          the <b>File editor</b> add-on, or SSH. Drop <code>midea_smart_home</code> into
+          <code>custom_components/</code>. Over SSH from a workstation:
+          <div class="code">
+            <pre><span class="c"># from the unzipped repository root; create the parent if it does not exist yet</span>
+scp -r custom_components/midea_smart_home \
+  root@<span class="s">&lt;HA-IP&gt;</span>:/mnt/data/supervisor/homeassistant/custom_components/</pre>
+          </div>
+          <p class="note">The host path <code>/mnt/data/supervisor/homeassistant/</code> is the Core container's <code>/config</code>; Samba and File editor show the same folder as <code>/config</code>.</p>
+        </li>
+        <li>
+          <span class="st">Restart Core</span>
+          Use <b>Settings → System → Restart</b>, or from an SSH session:
+          <div class="code">
+            <pre>ha core restart</pre>
+          </div>
+        </li>
+        <li>
+          <span class="st">Confirm the layout</span>
+          The only path that matters is
+          <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>.
+          If that file is one level deeper, the integration will not load.
+        </li>
+      </ol>
+
+      <div class="callout danger">
+        <div class="h">Copy the component, not the repository</div>
+        <p>The destination must be <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>. A common mistake is copying the whole cloned repository, which produces <code>custom_components/midea_smart_home/midea_smart_home/…</code> and a “cannot find integration” error.</p>
+      </div>
+
+      <p class="note">Manual copies are not tracked by the Marketplace. To update one, replace the folder with a newer ZIP and restart.</p>
 
       <h3>Check that Home Assistant found it</h3>
       <p>

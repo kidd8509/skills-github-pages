@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Midea Smart Home · Stoepfarm</title>
-<meta name="description" content="在 Home Assistant OS 上安装并配置 Midea Smart Home 自定义集成：市场安装、局域网 / 混合 / 手动三种添加方式、实体与云端统计、选项与排障。">
+<meta name="description" content="在 Home Assistant OS 上安装并配置 Midea Smart Home 自定义集成：市场或手动安装、局域网 / 混合 / 手动三种添加方式、实体与云端统计、选项与排障。">
 <link rel="alternate" hreflang="en" href="/homeassistant/midea/">
 <link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/midea/">
 <link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/midea/">
@@ -39,7 +39,7 @@
     <div class="facts">
       <span class="fact">设备 <b>38 类</b></span>
       <span class="fact">路径 <b>设置 → 设备与服务</b></span>
-      <span class="fact">安装 <b>市场</b></span>
+      <span class="fact">安装 <b>市场或手动</b></span>
       <span class="fact">内核 <b>2026.11.1</b></span>
     </div>
   </div>
@@ -73,11 +73,11 @@
       <div class="tldr">
         <div class="card">
           <div class="k">Step 1</div>
-          <div class="v">进入 <b>设置 → 市场</b>，点 <b>从链接添加</b>，粘贴仓库地址。</div>
+          <div class="v">从<b>市场</b>安装，或者手动把组件目录放进 <code>custom_components</code>。</div>
         </div>
         <div class="card">
           <div class="k">Step 2</div>
-          <div class="v">按提示连接 GitHub，安装仓库后重启 Core。</div>
+          <div class="v">重启 Core。</div>
         </div>
         <div class="card">
           <div class="k">Step 3</div>
@@ -141,14 +141,15 @@
         <li><b>同一二层网络。</b>发现依赖广播；Home Assistant 和设备要在同一网段，除非改用指定 IP 扫描（见下文）。</li>
         <li>Home Assistant 的<b>管理员账号</b>。添加集成属于管理员操作。</li>
         <li><b>Home Assistant 能上网</b>：首次配置要装 Python 依赖（<code>lupa</code>、<code>pycryptodome</code>），登录和取 token 也要访问美居 API。</li>
-        <li>一个 <b>GitHub 账号</b>：添加不在目录里的仓库时，市场会让你在 GitHub 上确认一次性代码。</li>
+        <li><b>GitHub 账号</b>只用于市场路径；手动路径不需要登录 GitHub，但需要能访问 <code>/config</code>：Samba、File editor 或 SSH。</li>
       </ul>
     </section>
 
     <section id="install">
       <h2><span class="num">03</span>安装</h2>
-      <p class="sub">Home Assistant 2026.11 从原生「市场」安装，下载和重启都由市场处理。</p>
+      <p class="sub">两条路，终点是同一个目录：原生市场，或者在没有 GitHub 设备码时手动复制。</p>
 
+      <h3>方法 A：市场（推荐）</h3>
       <ol class="steps">
         <li>
           <span class="st">打开 设置 → 市场</span>
@@ -180,6 +181,53 @@
           <b>需要重启</b>的修复项；重启 Core 完成安装。重启之前，<b>添加集成</b>里看不到它。
         </li>
       </ol>
+
+      <h3>方法 B：手动复制（不需要 GitHub 设备码）</h3>
+      <p>
+        客户没有 GitHub 账号、无法完成设备码，或者需要指定分支/标签时用这条。仓库是公开的，
+        浏览器直接下载 ZIP，不需要登录。
+      </p>
+
+      <ol class="steps">
+        <li>
+          <span class="st">取得组件目录</span>
+          下载仓库 ZIP 并解压，需要的是 <code>custom_components/midea_smart_home</code>。
+          Release 页也提供 <code>midea_smart_home.zip</code>。本机安装的是
+          <code>feat/cloud-hybrid</code> <code>26.11.1</code>；想用当前版本就下 Release ZIP。
+        </li>
+        <li>
+          <span class="st">放进 custom_components</span>
+          HAOS 的配置目录有三种访问方式：<b>Samba</b> 的 <code>config</code> 共享、<b>File editor</b>
+          加载项，或者 SSH。把 <code>midea_smart_home</code> 放进 <code>custom_components/</code>。
+          从工作站走 SSH 的话：
+          <div class="code">
+            <pre><span class="c"># 在解压后的仓库根目录执行；父目录不存在就先建</span>
+scp -r custom_components/midea_smart_home \
+  root@<span class="s">&lt;HA-IP&gt;</span>:/mnt/data/supervisor/homeassistant/custom_components/</pre>
+          </div>
+          <p class="note">宿主机的 <code>/mnt/data/supervisor/homeassistant/</code> 就是 Core 容器的 <code>/config</code>；Samba 和 File editor 看到的也是这个目录。</p>
+        </li>
+        <li>
+          <span class="st">重启 Core</span>
+          用 <b>设置 → 系统 → 重启</b>，或者在 SSH 里执行：
+          <div class="code">
+            <pre>ha core restart</pre>
+          </div>
+        </li>
+        <li>
+          <span class="st">确认目录结构</span>
+          唯一重要的路径是
+          <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>。
+          如果这个文件又深了一层，集成不会加载。
+        </li>
+      </ol>
+
+      <div class="callout danger">
+        <div class="h">复制组件，不是整个仓库</div>
+        <p>目标必须是 <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>。最常见的错误是把整个仓库目录拷进去，变成 <code>custom_components/midea_smart_home/midea_smart_home/…</code>，然后报「找不到集成」。</p>
+      </div>
+
+      <p class="note">手动安装不受市场管理；更新时用新 ZIP 替换目录并重启。</p>
 
       <h3>确认 Home Assistant 认到了它</h3>
       <p>
