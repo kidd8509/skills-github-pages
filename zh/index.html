@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Stoepfarm — Home Assistant 与 hypervisor 笔记</title>
+<meta name="description" content="在小盒子（ARM TV Box）上跑 Home Assistant 的实操笔记，以及家庭实验室里的虚拟化。每篇指南都来自实际跑过的那台机器。">
+<link rel="alternate" hreflang="en" href="/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/zh/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/zh/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/zh/homeassistant/">Home Assistant</a>
+      <a href="/zh/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/">EN</a>
+      <a href="/zh/" aria-current="true">中文</a>
+    </div>
+  </div>
+</header>
+
+<section class="home-hero">
+  <div class="in">
+    <div class="kicker">实操笔记</div>
+    <h1>家庭实验室笔记</h1>
+    <p>
+      一张工作台，两个主题：把 Home Assistant 塞进便宜的小盒子并让它稳定跑下去，
+      以及底下那层虚拟化。这里的每篇指南都来自真机实测，不是照抄规格书。
+    </p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section>
+    <div class="cats">
+      <a class="cat-card" href="/zh/homeassistant/">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.4 12 3.2l9 7.2"/><path d="M5.4 9.4V21h13.2V9.4"/><path d="M9.8 21v-6.2h4.4V21"/></svg></div>
+        <h2>Home Assistant</h2>
+        <p>把 HAOS 移植到电视盒子、首次初始化、Wi-Fi 与网络配置，以及过程中踩过的坑。</p>
+        <div class="n">2 篇</div>
+      </a>
+      <a class="cat-card" href="/zh/hypervisor/">
+        <div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8.5 4.6L12 12.2 3.5 7.6 12 3Z"/><path d="m4 12 8 4.4 8-4.4"/><path d="m4 16.4 8 4.4 8-4.4"/></svg></div>
+        <h2>Hypervisor</h2>
+        <p>同一套栈的虚拟化跑法：宿主机选型、虚拟机配置、设备直通，以及与裸机的对比。</p>
+        <div class="n">即将上线</div>
+      </a>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">01</span>Home Assistant 最新</h2>
+    <ul class="post-list">
+      <li>
+        <a href="/zh/homeassistant/onboarding/">
+          <div class="meta"><span>2026-11-29</span><span class="tag">指南</span></div>
+          <h3>初始化 Home Assistant</h3>
+          <p>从刚烧好的板子到能用的系统：欢迎页、owner 账号、家的位置、数据共享、完成。全流程在真实 R69MAX 上逐步截图。</p>
+        </a>
+      </li>
+      <li>
+        <a href="/zh/homeassistant/wlan/">
+          <div class="meta"><span>2026-11-29</span><span class="tag">指南</span></div>
+          <h3>添加 WLAN</h3>
+          <p>拔掉网线：网页界面的 设置 → 系统 → 网络 标准路径，网页打不开时的 <code>ha network</code> 命令行，以及 CONFIG U 盘备用方案。</p>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">02</span>关于</h2>
+    <p class="sub">
+      这些笔记是在动手过程中写下来的，再用厂商文档和正在运行的系统核对一遍。截图取自真实会话；
+      如果某个截图需要破坏性操作才能拍到，页面会标出缺图，而不是拿示意图顶替。
+    </p>
+    <p class="note">默认语言是英文，每篇文章在 <code>/zh/</code> 下都有简体中文版本。</p>
+  </section>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/">English</a>
+    <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528">R69MAX 移植</a>
+    <a href="https://github.com/kidd8509/skills-github-pages">本站源码</a>
+  </div>
+</footer>
+
+</body>
+</html>

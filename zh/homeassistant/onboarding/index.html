@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>初始化 Home Assistant · Stoepfarm</title>
+<meta name="description" content="R69MAX（RK3528）上 Home Assistant OS 的首次引导实测：欢迎页、创建 owner 账户、家的位置、数据共享、完成页，逐步截图与注意事项。">
+<link rel="alternate" hreflang="en" href="/homeassistant/onboarding/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/onboarding/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/onboarding/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/zh/homeassistant/onboarding/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/zh/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/zh/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/zh/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/onboarding/">EN</a>
+      <a href="/zh/homeassistant/onboarding/" aria-current="true">中文</a>
+    </div>
+  </div>
+</header>
+
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="crumb"><a href="/zh/">Stoepfarm</a> ／ <a href="/zh/homeassistant/">Home Assistant</a> ／ 指南</div>
+    <h1>初始化 Home Assistant</h1>
+    <p class="lede">
+      烧录完成、第一次上电之后，需要先用浏览器把这个系统「认领」下来：建一个 owner 账户、标好家的位置，
+      才算真正能用的 Home Assistant。本页的每一步截图都来自一台真实 R69MAX 的实测。
+    </p>
+    <div class="facts">
+      <span class="fact">耗时 <b>约 3 分钟</b></span>
+      <span class="fact">前置 <b>浏览器 + 局域网</b></span>
+      <span class="fact">产出 <b>owner 管理员账号</b></span>
+      <span class="fact">实测版本 <b>HA 2026.11.1</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="toc" aria-label="目录">
+    <p class="t">本页内容</p>
+    <ol>
+      <li><a href="#result">你将得到什么</a></li>
+      <li><a href="#open">01 打开地址</a></li>
+      <li><a href="#welcome">02 欢迎页</a></li>
+      <li><a href="#user">03 创建用户</a></li>
+      <li><a href="#location">04 家的位置</a></li>
+      <li><a href="#share">05 数据共享</a></li>
+      <li><a href="#finish">06 完成</a></li>
+      <li><a href="#after">07 完成之后</a></li>
+      <li><a href="#faq">08 常见问题</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+      <div class="callout info" style="margin-top:0">
+        <div class="h">硬件与镜像</div>
+        <p>本页在 <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528">homeassistant-r69max-rk3528</a>（R69MAX / RK3528 的 Home Assistant OS 移植）上验证。镜像、安装脚本与校验和见 <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528/releases/tag/v1.0">Release v1.0</a>。</p>
+      </div>
+
+
+    <section id="result">
+      <h2><span class="num">00</span>你将得到什么</h2>
+      <p class="sub">初始化不可跳过，也不可重来——走完这一步，系统才从「一块装了系统的板子」变成你的家庭中枢。</p>
+      <div class="tldr">
+        <div class="card">
+          <div class="k">账户</div>
+          <div class="v">一个 <b>owner 管理员账号</b>，拥有全部权限。<b>没有找回入口</b>，密码丢了只能重装。</div>
+        </div>
+        <div class="card">
+          <div class="k">位置</div>
+          <div class="v">家的坐标与时区，决定<b>日出日落、自动化时间</b>和默认的 home 区域。</div>
+        </div>
+        <div class="card">
+          <div class="k">入口</div>
+          <div class="v">默认仪表盘（概览），以及左侧的 <b>设置 / 通知 / 个人资料</b>。</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">全程只需浏览器</div>
+        <p>不需要命令行、不需要改配置。反过来也成立：<b>没有浏览器就打不开初始化</b>。如果盒子还没连上网络，先用网线，或者参考<a href="/zh/homeassistant/wlan/#usb">用 CONFIG U 盘预先写好 Wi-Fi</a>。</p>
+      </div>
+    </section>
+
+    <section id="open">
+      <h2><span class="num">01</span>打开地址</h2>
+      <p class="sub">在同一个局域网里的电脑或手机上，打开安装指南给出的地址。本仓库镜像默认主机名是 <code>homeassistant</code>。</p>
+      <div class="code">
+        <pre>http://homeassistant.local/
+<span class="c"># 主机名解析不了（Windows 常见）时，用路由器后台查到的设备 IP</span>
+http://<span class="s">192.168.11.178</span>/</pre>
+      </div>
+
+      <div class="callout info">
+        <div class="h">端口是 80，不是 8123</div>
+        <p>本仓库镜像的 HTTP 服务跑在 <b>80</b> 端口。如果你习惯性输入 <code>:8123</code>，Home Assistant 会先返回一个 307 跳转，浏览器随后落到 <code>http://&lt;设备&gt;/</code>——所以带不带端口最终都能打开，只是多一跳。</p>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">可能先看到「正在准备 Home Assistant」</div>
+        <p>首次上电时，系统会先下载并准备最新版本，这个过程可能是 <b>20 分钟或更久</b>，期间页面只有一个进度条。不要断电、不要拔卡，等它自己跳到欢迎页。</p>
+      </div>
+    </section>
+
+    <section id="welcome">
+      <h2><span class="num">02</span>欢迎页</h2>
+      <p class="sub">看到「欢迎！」就说明系统准备好了。老设备迁移过来的人，走下面「或还原」；全新安装选主按钮。</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/zh/01-welcome.jpg" alt="Home Assistant 欢迎页：创建我的智能家居、上传备份、Home Assistant Cloud">
+        <figcaption>实测截图 · 欢迎页。主按钮「创建我的智能家居」；下方的「或还原」用于从备份恢复</figcaption>
+      </figure>
+
+      <ul class="check">
+        <li><b>全新安装</b>：点 <span class="ui">创建我的智能家居</span>，继续第 03 步。</li>
+        <li><b>从备份恢复</b>：走 <span class="ui">上传备份</span> 或 <span class="ui">Home Assistant Cloud</span>，恢复完成后账号和配置一起回来，不必再建新账号。</li>
+        <li>界面语言在左下角切换，本机默认已经是 <b>简体中文</b>。</li>
+      </ul>
+    </section>
+
+    <section id="user">
+      <h2><span class="num">03</span>创建用户</h2>
+      <p class="sub">这一步创建的是 <b>owner</b> 账号：它是管理员，能改所有设置，而且 Home Assistant <b>不提供密码找回</b>。</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/zh/02-create-user.jpg" alt="创建用户表单：姓名、用户名、密码、确认密码">
+        <figcaption>实测截图 · 创建用户。四个字段都是必填，全部有效后「创建账户」才会亮起</figcaption>
+      </figure>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>字段</th><th>含义</th><th>要求</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>姓名</td>
+              <td>显示在界面上的名字，例如首页的「欢迎 &lt;姓名&gt;」</td>
+              <td>随意，可以中文</td>
+            </tr>
+            <tr>
+              <td>用户名</td>
+              <td>登录时输入的名字，不是显示名</td>
+              <td>小写、不能有空格</td>
+            </tr>
+            <tr>
+              <td>密码 / 确认密码</td>
+              <td>登录凭据，两次输入必须一致</td>
+              <td>能用长密码就用长密码；<b>丢了无法找回</b></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/zh/02b-create-user-filled.jpg" alt="填好后的创建用户表单，密码以圆点显示">
+        <figcaption>实测截图 · 填好后按钮变为可点。密码框右侧的眼睛可以临时显示内容</figcaption>
+      </figure>
+
+      <div class="callout danger">
+        <div class="h">把账号密码存到密码管理器里</div>
+        <p>官方文档明确写着：owner 凭据<b>无法恢复</b>。忘了密码的代价是重装系统并重建全部配置。本页不提供任何「演示账号」，也不要在公开页面里照抄别人的凭据。</p>
+      </div>
+
+      <div class="callout info">
+        <div class="h">密码强度校验是宽松的</div>
+        <p>本机实测：输入 5 位密码也能通过、按钮直接可点。也就是说<b>系统不会替你拦住弱密码</b>——这是你自己要负责的部分。</p>
+      </div>
+    </section>
+
+    <section id="location">
+      <h2><span class="num">04</span>家的位置</h2>
+      <p class="sub">坐标决定了 home 区域、日出日落和一大批自动化的触发时间，值得认真填。</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/zh/03-location.jpg" alt="家的位置页面：搜索地址输入框、自动检测按钮、地图">
+        <figcaption>实测截图 · 家的位置。地图瓦片由 OpenStreetMap 提供，需要设备能访问外网才能显示</figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li>
+          <span class="st">填地址，或者点「自动检测」</span>
+          在 <span class="ui">搜索地址</span> 里输入城市或具体地址；也可以点输入框右侧的 <span class="ui">◎ 自动检测</span>，让系统按公网出口猜一个位置。
+          <div class="callout info">
+            <div class="h">自动检测会弹一次确认框</div>
+            <p>标题是「想让我们检测您的位置吗？」，说明会<b>向外部服务发出一次性请求</b>。同意才会发；拒绝就只能手填地址。</p>
+          </div>
+        </li>
+        <li>
+          <span class="st">在地图上把标记挪到你家</span>
+          搜索命中的位置通常只是城市中心，把地图上的 <b>蓝色房子标记</b>拖到实际住址。半径 100 米的 home 区域以它为中心。
+        </li>
+        <li>
+          <span class="st">下一步，按需补国家/时区</span>
+          如果系统从坐标推断不出国家或时区，会追加这两个选择项；推断得出就直接跳到第 05 步。本机实测被正确推断为 <b>Asia/Shanghai</b>。
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <div class="h">地图空白不等于位置错了</div>
+        <p>地图底图来自 OpenStreetMap，属于外部请求。底图加载不出来时，页面中央仍会显示标记，位置照样能保存。如果整块地图都是空白且标记不动，再检查设备的外网访问。</p>
+      </div>
+    </section>
+
+    <section id="share">
+      <h2><span class="num">05</span>数据共享</h2>
+      <p class="sub">四个开关，<b>默认全部关闭</b>。开不开都不影响功能，只影响你愿不愿意把匿名统计回传给官方。</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/zh/04-privacy.jpg" alt="帮助我们帮助你页面：基础分析、使用情况、统计数据、诊断信息四个开关">
+        <figcaption>实测截图 · 数据共享。默认全部关闭，直接下一步即可</figcaption>
+      </figure>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>选项</th><th>内容</th><th>依赖</th></tr></thead>
+          <tbody>
+            <tr><td>基础分析</td><td>系统与安装方式等基础信息</td><td>—</td></tr>
+            <tr><td>使用情况</td><td>你用到哪些集成与功能</td><td>需要先开基础分析</td></tr>
+            <tr><td>统计数据</td><td>各类实体的数量计数</td><td>需要先开基础分析</td></tr>
+            <tr><td>诊断信息</td><td>出现意外错误时的崩溃报告</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">关掉「基础分析」会自动关掉「使用情况」和「统计数据」；反向开启时也是一级一级带起来。</p>
+    </section>
+
+    <section id="finish">
+      <h2><span class="num">06</span>完成</h2>
+      <p class="sub">最后一步会扫描局域网。发现设备就列出来，没发现就是「全部就绪」——两种都在右下角点「完成」。</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/zh/05-finish.jpg" alt="完成页：我们发现了兼容的设备，列出了 Internet Printing Protocol (IPP)">
+        <figcaption>实测截图 · 本机扫描到局域网里的一台打印机（IPP）。发现设备是可选项，不选也能点完成</figcaption>
+      </figure>
+
+      <div class="callout ok">
+        <div class="h">两种结局都是正常的</div>
+        <p>有设备时标题是「我们发现了兼容的设备！」，没有时是「全部就绪」。设备只是<b>建议</b>添加，跳过不影响初始化完成。</p>
+      </div>
+    </section>
+
+    <section id="after">
+      <h2><span class="num">07</span>完成之后</h2>
+      <p class="sub">点「完成」后会落到默认仪表盘，此时系统已经可用。</p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/network/zh/06-dashboard.jpg" alt="初始化完成后的概览页，显示欢迎 admin、区域卡片与摘要">
+        <figcaption>实测截图 · 概览页。左侧出现「设置」，右侧「摘要」里列出待处理事项</figcaption>
+      </figure>
+
+      <ul class="check">
+        <li><b>概览</b>：默认仪表盘，含区域（客厅/厨房/卧室）和摘要卡片。</li>
+        <li><b>摘要里的「修复」</b>：初始化后会列出几条待处理问题，多为后台任务或缺少配置，逐条点开处理即可。</li>
+        <li><b>「更新」</b>：有可用更新时会提示，更新前建议先做一次备份。</li>
+        <li><b>设置 → 系统</b>：所有系统级入口都在这，包括下一步要用的「网络」。</li>
+      </ul>
+
+      <div class="callout info">
+        <div class="h">下一步：连 Wi-Fi</div>
+        <p>如果你是用网线完成初始化的，接下来就可以拔掉网线改用 Wi-Fi。见 <a href="/zh/homeassistant/wlan/">添加 WLAN</a>。</p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2><span class="num">08</span>常见问题</h2>
+      <div class="tw">
+        <table>
+          <thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>页面一直停在「正在准备 Home Assistant」</td>
+              <td>首次启动在下载最新版本，可能需要 20 分钟以上</td>
+              <td>耐心等待并保持供电；超过 40 分钟仍无进展，检查设备能否访问外网</td>
+            </tr>
+            <tr>
+              <td><code>homeassistant.local</code> 打不开</td>
+              <td>系统不支持 mDNS 解析（Windows 上较常见）</td>
+              <td>在路由器后台查设备 IP，直接用 <code>http://&lt;IP&gt;/</code></td>
+            </tr>
+            <tr>
+              <td>还没建账号就刷新了页面</td>
+              <td>初始化进度没有丢失</td>
+              <td>重新打开地址，会回到未完成的那一步继续</td>
+            </tr>
+            <tr>
+              <td>用户名保存报错</td>
+              <td>含大写字母或空格</td>
+              <td>改成全小写、无空格的名字</td>
+            </tr>
+            <tr>
+              <td>忘记 owner 密码</td>
+              <td>没有找回机制</td>
+              <td>只能重装系统并重新初始化；这也是要先把密码存好的原因</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+            <div class="pager">
+        <a href="/zh/homeassistant/">
+          <div class="dir">← 分类</div>
+          <div class="ttl">Home Assistant 全部指南</div>
+        </a>
+        <a href="/zh/homeassistant/wlan/">
+          <div class="dir">下一篇 →</div>
+          <div class="ttl">添加 WLAN</div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="page">
+      <p>本页截图取自 R69MAX（RK3528）实测环境：Home Assistant OS，HA Core <code>2026.11.1</code>，简体中文界面。其他版本界面可能略有差异。</p>
+      <p>步骤与注意事项对照官方文档：<a href="https://www.home-assistant.io/getting-started/onboarding/" target="_blank" rel="noopener">Onboarding Home Assistant</a>。</p>
+    </footer>
+
+  </main>
+</div>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/homeassistant/onboarding/">English version</a>
+    <a href="/zh/homeassistant/">全部指南</a>
+  </div>
+</footer>
+
+</body>
+</html>

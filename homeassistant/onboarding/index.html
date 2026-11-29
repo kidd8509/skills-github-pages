@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Onboarding Home Assistant · Stoepfarm</title>
+<meta name="description" content="First-boot onboarding for Home Assistant OS on an R69MAX (RK3528): welcome screen, owner account, home location, data sharing, finish. Captured step by step on a real machine.">
+<link rel="alternate" hreflang="en" href="/homeassistant/onboarding/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/onboarding/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/onboarding/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/homeassistant/onboarding/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/onboarding/" aria-current="true">EN</a>
+      <a href="/zh/homeassistant/onboarding/">中文</a>
+    </div>
+  </div>
+</header>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="crumb"><a href="/">Stoepfarm</a> ／ <a href="/homeassistant/">Home Assistant</a> ／ Guide</div>
+    <h1>Onboarding Home Assistant</h1>
+    <p class="lede">
+      After the image is flashed and the box boots for the first time, the system still has to be
+      claimed from a browser: create an owner account, pin down where home is. Only then is it a
+      working Home Assistant. Every screenshot below came from a real R69MAX.
+    </p>
+    <div class="facts">
+      <span class="fact">Takes <b>~3 minutes</b></span>
+      <span class="fact">Needs <b>browser + LAN</b></span>
+      <span class="fact">Result <b>owner account</b></span>
+      <span class="fact">Tested <b>HA 2026.11.1</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="toc" aria-label="Contents">
+    <p class="t">On this page</p>
+    <ol>
+      <li><a href="#result">What you get</a></li>
+      <li><a href="#open">01 Open the address</a></li>
+      <li><a href="#welcome">02 Welcome screen</a></li>
+      <li><a href="#user">03 Create the user</a></li>
+      <li><a href="#location">04 Home location</a></li>
+      <li><a href="#share">05 Data sharing</a></li>
+      <li><a href="#finish">06 Finish</a></li>
+      <li><a href="#after">07 After setup</a></li>
+      <li><a href="#faq">08 Troubleshooting</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+      <div class="callout info" style="margin-top:0">
+        <div class="h">Hardware and image</div>
+        <p>Verified on <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528">homeassistant-r69max-rk3528</a> — the Home Assistant OS port for the R69MAX (RK3528). Images, installers and checksums: <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528/releases/tag/v1.0">release v1.0</a>.</p>
+      </div>
+
+
+    <section id="result">
+      <h2><span class="num">00</span>What you get</h2>
+      <p class="sub">Onboarding cannot be skipped and cannot be replayed. It turns a board with an OS on it into your hub.</p>
+      <div class="tldr">
+        <div class="card">
+          <div class="k">Account</div>
+          <div class="v">An <b>owner</b> account with full rights. There is <b>no password recovery</b> — lose it and you reinstall.</div>
+        </div>
+        <div class="card">
+          <div class="k">Location</div>
+          <div class="v">Coordinates and time zone, which drive <b>sunrise/sunset, automation timing</b> and the default home zone.</div>
+        </div>
+        <div class="card">
+          <div class="k">Entry point</div>
+          <div class="v">The default dashboard (Overview), plus <b>Settings / Notifications / Profile</b> in the sidebar.</div>
+        </div>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">It runs in a browser, and only in a browser</div>
+        <p>No shell, no config files. The flip side: with no browser access you cannot finish setup. If the box has no network yet, wire it up, or write the Wi-Fi profile to a USB stick first — see <a href="/homeassistant/wlan/#usb">the CONFIG method</a>.</p>
+      </div>
+    </section>
+
+    <section id="open">
+      <h2><span class="num">01</span>Open the address</h2>
+      <p class="sub">From another machine on the same LAN, open the address from the installation guide. This image ships with the hostname <code>homeassistant</code>.</p>
+      <div class="code">
+        <pre>http://homeassistant.local/
+<span class="c"># hostname resolution fails (common on Windows) — use the DHCP address instead</span>
+http://<span class="s">192.168.x.x</span>/</pre>
+      </div>
+
+      <div class="callout info">
+        <div class="h">Port 80, not 8123</div>
+        <p>The HTTP server on this image listens on <b>port 80</b>. Type <code>:8123</code> out of habit and Home Assistant answers with a 307 redirect to <code>http://&lt;host&gt;/</code> — you land on the same page, one hop later.</p>
+      </div>
+
+      <div class="callout warn">
+        <div class="h">"Preparing Home Assistant" may come first</div>
+        <p>On first boot the system downloads and prepares the latest release. That takes <b>20 minutes or more</b> and shows nothing but a progress bar. Do not power-cycle, do not pull the card — wait for the welcome screen.</p>
+      </div>
+    </section>
+
+    <section id="welcome">
+      <h2><span class="num">02</span>Welcome screen</h2>
+      <p class="sub">Seeing "Welcome!" means the system is ready. Migrating from an old box? Take the restore path.</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/en/01-welcome.jpg" alt="Welcome screen with Create my smart home, Upload backup and Home Assistant Cloud">
+        <figcaption>Live capture · welcome screen. The primary button is <b>Create my smart home</b>; the restore options sit under it</figcaption>
+      </figure>
+
+      <ul class="check">
+        <li><b>New install</b>: select <b>Create my smart home</b>.</li>
+        <li><b>From a backup</b>: use <b>Upload backup</b> or <b>Home Assistant Cloud</b>. Account and configuration come back together — you do not create a new owner.</li>
+        <li>The interface language is switched at the bottom left of the page; this session ran in English.</li>
+      </ul>
+    </section>
+
+    <section id="user">
+      <h2><span class="num">03</span>Create the user</h2>
+      <p class="sub">This creates the <b>owner</b>: an administrator that can change anything, with <b>no recovery path</b>.</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/en/02-create-user.jpg" alt="Create user form with name, username, password and password confirmation">
+        <figcaption>Live capture · create user. All four fields are required; <b>Create account</b> only lights up when they are valid</figcaption>
+      </figure>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Field</th><th>Meaning</th><th>Rule</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Name</td>
+              <td>Shown in the interface, e.g. the greeting on the Overview page</td>
+              <td>Free text</td>
+            </tr>
+            <tr>
+              <td>Username</td>
+              <td>What you type to log in — not the display name</td>
+              <td>Lowercase, no spaces</td>
+            </tr>
+            <tr>
+              <td>Password / Confirm</td>
+              <td>Login credentials, entered twice</td>
+              <td>As long as you can manage; <b>unrecoverable</b></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/en/02b-create-user-filled.jpg" alt="Filled create user form with masked password">
+        <figcaption>Live capture · filled in. The eye icon reveals the password while you type</figcaption>
+      </figure>
+
+      <div class="callout danger">
+        <div class="h">Put the credentials in a password manager</div>
+        <p>The documentation is explicit: owner credentials <b>cannot be recovered</b>. Forgetting the password means reinstalling the system and rebuilding every configuration. This page never prints a "demo account" — and do not copy credentials from a public guide.</p>
+      </div>
+
+      <div class="callout info">
+        <div class="h">The strength check is lenient</div>
+        <p>Measured on this build: a 5-character password is accepted and the button enables immediately. The system will not stop you from choosing a weak password — that part is on you.</p>
+      </div>
+    </section>
+
+    <section id="location">
+      <h2><span class="num">04</span>Home location</h2>
+      <p class="sub">Coordinates decide the home zone, sunrise/sunset and a whole class of automation triggers. Worth getting right.</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/en/03-location.jpg" alt="Home location screen: address search, detect button and map">
+        <figcaption>Live capture · home location. Map tiles come from OpenStreetMap and need outbound access from the box</figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li>
+          <span class="st">Search an address, or hit detect</span>
+          Type a city or full address into <b>Search address</b>, or select <b>Detect</b> at the right of the field to guess from the public egress IP.
+          <div class="callout info">
+            <div class="h">Detect asks for permission first</div>
+            <p>A dialog titled "May we detect your location?" explains that a <b>one-time request goes to an external service</b>. Confirm to allow it; decline and you type the address yourself.</p>
+          </div>
+        </li>
+        <li>
+          <span class="st">Drag the marker to the house</span>
+          A search hit usually lands on the city centre. Drag the <b>blue house marker</b> to the actual address — the home zone (100 m radius) is centred on it.
+        </li>
+        <li>
+          <span class="st">Next, add country/time zone if asked</span>
+          When the coordinates do not imply a country or time zone, the flow asks for them; otherwise it skips ahead. This machine resolved to <b>Asia/Shanghai</b>.
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <div class="h">A blank map does not mean a wrong location</div>
+        <p>The basemap is an external request. If tiles fail, the marker still sits in the middle and the position still saves. Only worry when the marker itself will not move.</p>
+      </div>
+    </section>
+
+    <section id="share">
+      <h2><span class="num">05</span>Data sharing</h2>
+      <p class="sub">Four switches, <b>all off by default</b>. They change nothing about the product — only whether anonymous usage goes back upstream.</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/en/04-privacy.jpg" alt="Help us help you screen with four sharing switches">
+        <figcaption>Live capture · data sharing. Everything off; just continue</figcaption>
+      </figure>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Option</th><th>Content</th><th>Depends on</th></tr></thead>
+          <tbody>
+            <tr><td>Basic analytics</td><td>Installation type and system basics</td><td>—</td></tr>
+            <tr><td>Usage</td><td>Which integrations and features you use</td><td>Basic analytics</td></tr>
+            <tr><td>Statistical data</td><td>Entity counts</td><td>Basic analytics</td></tr>
+            <tr><td>Diagnostics</td><td>Crash reports on unexpected errors</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Turning off Basic analytics also turns off Usage and Statistical data; turning them on cascades the other way.</p>
+    </section>
+
+    <section id="finish">
+      <h2><span class="num">06</span>Finish</h2>
+      <p class="sub">The last screen scans the LAN. Found devices get listed; if not, you get "All set!". Either way, select <b>Finish</b>.</p>
+
+      <figure class="shot narrow">
+        <img src="/assets/img/homeassistant/onboarding/en/05-finish.jpg" alt="Finish screen: we found compatible devices, listing an IPP printer">
+        <figcaption>Live capture · the scan found an IPP printer on the LAN. Adding devices is optional</figcaption>
+      </figure>
+
+      <div class="callout ok">
+        <div class="h">Both endings are normal</div>
+        <p>With devices the heading is "We found compatible devices!", without them "All set!". Discovered devices are <b>suggestions</b>; skipping them does not affect setup.</p>
+      </div>
+    </section>
+
+    <section id="after">
+      <h2><span class="num">07</span>After setup</h2>
+      <p class="sub">Finish drops you on the default dashboard. The system is usable from here.</p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/network/en/06-dashboard.jpg" alt="Overview dashboard after onboarding with area cards and summary">
+        <figcaption>Live capture · Overview right after setup. The summary lists what still needs attention</figcaption>
+      </figure>
+
+      <ul class="check">
+        <li><b>Overview</b>: the default dashboard, with area cards (Living room / Kitchen / Bedroom) and a summary.</li>
+        <li><b>Repairs</b>: a few items are usually listed right after onboarding — mostly background tasks or missing configuration. Work through them one by one.</li>
+        <li><b>Updates</b>: shown when a release is available. Take a backup before updating.</li>
+        <li><b>Settings → System</b>: every system-level entry lives here, including the Network page used in the next guide.</li>
+      </ul>
+
+      <div class="callout info">
+        <div class="h">Next: cut the cable</div>
+        <p>If you finished onboarding over Ethernet, the box can switch to Wi-Fi now. See <a href="/homeassistant/wlan/">Adding WLAN</a>.</p>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2><span class="num">08</span>Troubleshooting</h2>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Stuck on "Preparing Home Assistant"</td>
+              <td>First boot is downloading the current release; 20+ minutes is normal</td>
+              <td>Keep the power on and wait. Past 40 minutes, check that the box can reach the internet</td>
+            </tr>
+            <tr>
+              <td><code>homeassistant.local</code> does not resolve</td>
+              <td>mDNS resolution is unreliable, especially on Windows</td>
+              <td>Find the DHCP address in the router and open <code>http://&lt;IP&gt;/</code></td>
+            </tr>
+            <tr>
+              <td>Reloaded before creating the account</td>
+              <td>Onboarding progress is kept</td>
+              <td>Open the address again; it resumes at the unfinished step</td>
+            </tr>
+            <tr>
+              <td>Username rejected on save</td>
+              <td>Uppercase letters or spaces</td>
+              <td>Use lowercase, no spaces</td>
+            </tr>
+            <tr>
+              <td>Owner password forgotten</td>
+              <td>There is no reset flow</td>
+              <td>Reinstall and onboard again — the reason to store it first</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <a href="/homeassistant/">
+          <div class="dir">← Category</div>
+          <div class="ttl">All Home Assistant guides</div>
+        </a>
+        <a href="/homeassistant/wlan/">
+          <div class="dir">Next →</div>
+          <div class="ttl">Adding WLAN</div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="page">
+      <p>Screenshots and measurements from a live R69MAX (RK3528) running Home Assistant OS, HA Core <code>2026.11.1</code>, English UI. Other releases may differ slightly.</p>
+      <p>Steps cross-checked against the official docs: <a href="https://www.home-assistant.io/getting-started/onboarding/" target="_blank" rel="noopener">Onboarding Home Assistant</a>.</p>
+    </footer>
+
+  </main>
+</div>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/zh/homeassistant/onboarding/">简体中文版本</a>
+    <a href="/homeassistant/">All guides</a>
+  </div>
+</footer>
+
+</body>
+</html>

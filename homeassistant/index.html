@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Home Assistant — Stoepfarm</title>
+<meta name="description" content="Guides for getting Home Assistant onto small ARM boards and keeping the network working: onboarding, Wi-Fi, and the failures in between.">
+<link rel="alternate" hreflang="en" href="/homeassistant/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/homeassistant/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/" aria-current="true">EN</a>
+      <a href="/zh/homeassistant/">中文</a>
+    </div>
+  </div>
+</header>
+
+<section class="home-hero">
+  <div class="in">
+    <div class="kicker">Category</div>
+    <h1>Home Assistant</h1>
+    <p>
+      Getting Home Assistant OS onto hardware it was never sold for — then making the boring parts
+      work: the first boot, the owner account, and the network.
+    </p>
+  </div>
+</section>
+
+<div class="wrap">
+  <section>
+    <h2><span class="num">01</span>Guides</h2>
+    <ul class="post-list">
+      <li>
+        <a href="/homeassistant/onboarding/">
+          <div class="meta"><span>2026-11-29</span><span class="tag">Guide</span><span>9 min read</span></div>
+          <h3>Onboarding Home Assistant</h3>
+          <p>Welcome screen, owner account, home location, data sharing, done — with the field notes on what the UI will not tell you.</p>
+        </a>
+      </li>
+      <li>
+        <a href="/homeassistant/wlan/">
+          <div class="meta"><span>2026-11-29</span><span class="tag">Guide</span><span>11 min read</span></div>
+          <h3>Adding WLAN</h3>
+          <p>Settings → System → Network for the normal case, <code>ha network</code> for when the web UI is gone, CONFIG USB for a box that boots without a cable.</p>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">02</span>Scope</h2>
+    <p class="sub">
+      Everything here is written against Home Assistant OS on an RK3528 TV box (the R69MAX port),
+      because that is the machine on the bench. Where a step depends on the board, the guide says so.
+    </p>
+  </section>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/zh/homeassistant/">简体中文</a>
+    <a href="/">Back to blog</a>
+  </div>
+</footer>
+
+</body>
+</html>

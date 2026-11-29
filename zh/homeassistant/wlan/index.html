@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>添加 WLAN · Stoepfarm</title>
+<meta name="description" content="在 R69MAX（RK3528 / AIC8800）的 Home Assistant OS 上添加 Wi-Fi：网页界面实测路径（end0 / wlan0）、命令行救急、CONFIG U 盘方案与排障。">
+<link rel="alternate" hreflang="en" href="/homeassistant/wlan/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/wlan/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/wlan/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/zh/homeassistant/wlan/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/zh/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/zh/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/zh/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/wlan/">EN</a>
+      <a href="/zh/homeassistant/wlan/" aria-current="true">中文</a>
+    </div>
+  </div>
+</header>
+
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="crumb"><a href="/zh/">Stoepfarm</a> ／ <a href="/zh/homeassistant/">Home Assistant</a> ／ 指南</div>
+    <h1>添加 WLAN</h1>
+    <p class="lede">
+      初始化完成后，盒子就能从网线里脱身了。这一页把「让它连上 Wi-Fi」做完：
+      网页界面的标准路径、网页打不开时用命令行救回、以及首次开机就带网的 CONFIG U 盘方案。
+    </p>
+    <div class="facts">
+      <span class="fact">实测接口 <b>end0 + wlan0</b></span>
+      <span class="fact">路径 <b>设置 → 系统 → 网络</b></span>
+      <span class="fact">耗时 <b>约 3 分钟</b></span>
+      <span class="fact">前置 <b>管理员账号</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="toc" aria-label="目录">
+    <p class="t">本页内容</p>
+    <ol>
+      <li><a href="#tldr">三步速览</a></li>
+      <li><a href="#prereq">开始之前</a></li>
+      <li><a href="#ui">方法 A：网页界面</a></li>
+      <li><a href="#cli">方法 B：命令行</a></li>
+      <li><a href="#usb">方法 C：CONFIG U 盘</a></li>
+      <li><a href="#verify">验证连接</a></li>
+      <li><a href="#trouble">排障表</a></li>
+      <li><a href="#shots">截图清单</a></li>
+      <li><a href="#refs">参考来源</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+      <div class="callout info" style="margin-top:0">
+        <div class="h">硬件与镜像</div>
+        <p>本页在 <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528">homeassistant-r69max-rk3528</a>（R69MAX / RK3528 的 Home Assistant OS 移植）上验证。镜像、安装脚本与校验和见 <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528/releases/tag/v1.0">Release v1.0</a>。</p>
+      </div>
+
+
+    <section id="tldr">
+      <h2><span class="num">00</span>三步速览</h2>
+      <p class="sub">只想快点连上，照这三步走；细节在后面。</p>
+      <div class="tldr">
+        <div class="card">
+          <div class="k">Step 1</div>
+          <div class="v">用<b>网线</b>打开 <code>http://homeassistant.local/</code>，用初始化时建的账号登录。</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 2</div>
+          <div class="v">进 <b>设置 → 系统 → 网络</b>，切到 <code>wlan0</code> 标签，展开 <b>Wi-Fi</b> 点「搜索网络」。</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 3</div>
+          <div class="v">选网络、填密码、保存；等盒子重连后改用<b>新 IP</b> 或主机名访问。</div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="h">只适用于 Home Assistant OS</div>
+        <p>网络设置页由 Supervisor 提供，只有 <b>Home Assistant OS</b>（本仓库的镜像）才有。Home Assistant Container 安装方式的 Wi-Fi 必须在宿主机系统里配置。参考 <a href="https://www.home-assistant.io/docs/configuration/network/" target="_blank" rel="noopener">官方网络文档</a>。</p>
+      </div>
+    </section>
+
+    <section id="prereq">
+      <h2><span class="num">01</span>开始之前</h2>
+      <ul class="check">
+        <li>已能打开 HA 网页界面并<b>用管理员账号登录</b>。还没建账号？先看 <a href="/zh/homeassistant/onboarding/">初始化 Home Assistant</a>。</li>
+        <li>无线网卡已被识别：网络页里能看到 <code>wlan0</code> 标签。本机实测 <b>R69MAX 的 AIC8800 正常识别</b>，接口是 <code>end0</code>（有线）和 <code>wlan0</code>（无线）。</li>
+        <li>知道 WLAN 的 <b>名称（SSID）</b>和 <b>密码</b>；隐藏网络需要能手动输入 SSID。</li>
+        <li>知道安全类型：<code>Open</code>、<code>WEP</code> 或 <code>WPA-PSK</code>。家用路由器基本都是最后一种。</li>
+      </ul>
+
+      <div class="callout warn">
+        <div class="h">保存会短暂断线</div>
+        <p>改 Wi-Fi 的瞬间，盒子会从有线切到无线、或从旧网络换到新网络，网页会断开几秒到几十秒。这是正常现象，<b>不要用旧地址反复刷新</b>——先确认新的访问地址。</p>
+      </div>
+    </section>
+
+    <section id="ui">
+      <h2><span class="num">02</span>方法 A：网页界面（推荐）</h2>
+      <p class="sub">这是官方主路径，也是本页的重点。下面每张图都来自实测。</p>
+
+      <ol class="steps">
+        <li>
+          <span class="st">打开 Home Assistant 并确认已登录</span>
+          用初始化时创建的 owner 账号登录，页面落到 <b>概览</b>。左下角能看到你的用户名，说明是管理员身份。
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/zh/06-dashboard.jpg" alt="登录后的概览页">
+            <figcaption>实测截图 · 概览页。左下角「admin」即当前登录的 owner 账号</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">进入 设置 → 系统</span>
+          点左下角 <span class="ui">⚙ 设置</span>，在设置列表里选 <span class="ui">系统</span>。这里集中了家庭信息、更新、日志、网络、存储、硬件等系统级入口。
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/zh/07-settings-system.jpg" alt="设置 → 系统 页面，列出家庭信息、更新、修复、日志、备份、网络等">
+            <figcaption>实测截图 · 设置 → 系统。「网络」在列表偏下的位置</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">打开「网络」，切到 wlan0</span>
+          进 <b>网络</b> 后，页面上半部分是 <b>主机名</b>；往下是 <b>配置网络接口</b>，里面按接口有一排标签：<code>end0</code>（有线）和 <code>wlan0</code>（无线）。
+          <div class="callout info">
+            <div class="h">没有 wlan0 标签？</div>
+            <p>说明系统没检测到无线网卡。先确认板型与本仓库适配的 R69MAX 一致，再看<a href="#trouble">排障表</a>里的驱动检查命令。其他机型的接口名可能是 <code>wlp1s0</code> 之类，以实际显示为准。</p>
+          </div>
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/zh/08-network-end0.jpg" alt="网络页：配置网络接口区块，end0 标签选中，显示 IPv4 / IPv6 折叠项">
+            <figcaption>实测截图 · 默认停在 <code>end0</code>（有线）。注意到这里还没有任何 Wi-Fi 相关选项</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">展开 Wi-Fi，点「搜索网络」</span>
+          切到 <code>wlan0</code> 标签后，会出现 <b>Wi-Fi</b> 折叠项（默认展开），里面只有一个按钮：<span class="ui">📶 搜索网络</span>。点它，盒子会扫描周围可见的 SSID。
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/zh/09-network-wlan0.jpg" alt="wlan0 标签页：Wi-Fi 折叠项与搜索网络按钮">
+            <figcaption>实测截图 · <code>wlan0</code> 标签下的 Wi-Fi 面板</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">从列表里选中你的 WLAN</span>
+          「搜索网络」会展开附近网络的下拉列表，含 SSID 与信号强度。选中你自己的那条。
+          <figure class="shot" data-file="/assets/img/homeassistant/network/zh/10-wifi-list.jpg" data-hint="待补：点「搜索网络」后展开的 SSID 列表（别人的网络名建议打码）">
+            <img src="/assets/img/homeassistant/network/zh/10-wifi-list.jpg" alt="搜索网络展开的 Wi-Fi 列表" onerror="this.style.display='none';this.parentElement.classList.add('is-empty')">
+            <figcaption>10 · 选中你的 WLAN</figcaption>
+          </figure>
+          <p class="note">隐藏网络不在列表里，需要在同一位置手动输入 SSID。</p>
+        </li>
+
+        <li>
+          <span class="st">选安全类型并填密码</span>
+          选中 SSID 后出现安全类型 <code>Open</code> / <code>WEP</code> / <code>WPA-PSK</code> 与 <b>Wi-Fi 密码</b>输入框。密码区分大小写，注意输入法不要带进全角字符。
+          <figure class="shot" data-file="/assets/img/homeassistant/network/zh/11-wifi-password.jpg" data-hint="待补：填好安全类型与密码的表单，密码打码">
+            <img src="/assets/img/homeassistant/network/zh/11-wifi-password.jpg" alt="安全类型与密码表单" onerror="this.style.display='none';this.parentElement.classList.add('is-empty')">
+            <figcaption>11 · 安全类型选 WPA-PSK，填入密码</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">保存并确认断线提示</span>
+          点面板右下角的 <span class="ui">保存</span>。HA 会提示你可能丢失当前连接——确认后盒子开始向新网络切换。
+          <figure class="shot" data-file="/assets/img/homeassistant/network/zh/12-save-dialog.jpg" data-hint="待补：点击保存后出现的「可能失去连接」确认弹窗">
+            <img src="/assets/img/homeassistant/network/zh/12-save-dialog.jpg" alt="保存后的断线确认弹窗" onerror="this.style.display='none';this.parentElement.classList.add('is-empty')">
+            <figcaption>12 · 确认提示</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">用新地址重新打开</span>
+          等 10–30 秒，再用路由器分配给 <code>wlan0</code> 的地址或主机名访问：
+          <div class="code">
+            <pre>http://homeassistant.local/
+<span class="c"># 路由器后台查 wlan0 的新 DHCP 地址，本机镜像的 HTTP 端口是 80</span>
+http://<span class="s">192.168.x.x</span>/</pre>
+          </div>
+          <div class="callout ok">
+            <div class="h">成功的样子</div>
+            <p>能重新打开概览，且 <b>网络</b> 页里 <code>wlan0</code> 显示已连接、拿到 IPv4 地址。这时候才能拔网线。</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section id="cli">
+      <h2><span class="num">03</span>方法 B：命令行（连不上网页时）</h2>
+      <p class="sub">网页打不开、或者改完网络把自己锁在外面时，用这个。两种进入方式：</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>接入方式</th><th>怎么进</th><th>命令写法</th></tr></thead>
+          <tbody>
+            <tr><td>物理控制台</td><td>盒子接显示器 + USB 键盘，开机停在 <code>ha &gt;</code> 提示符</td><td>直接写 <code>network info</code>，<b>不加</b> <code>ha</code></td></tr>
+            <tr><td>SSH</td><td><code>ssh root@&lt;设备IP&gt;</code>，本仓库镜像默认密码 <code>1234</code>，端口 22</td><td>每条命令都要 <code>ha</code> 前缀，例如 <code>ha network info</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>1. 确认无线接口名</h3>
+      <div class="code">
+        <pre><span class="c"># 物理控制台</span>
+network info
+<span class="c"># SSH</span>
+ha network info</pre>
+      </div>
+      <p>输出里找无线接口，通常是 <code>wlan0</code>。名字不同就替换成实际的。</p>
+
+      <h3>2. 扫描周围网络</h3>
+      <div class="code">
+        <pre>network scan wlan0</pre>
+      </div>
+
+      <h3>3. 写入 SSID 与密码</h3>
+      <div class="code">
+        <pre>network update wlan0 --wifi-mode infrastructure \
+  --wifi-ssid <span class="s">"你的WLAN名称"</span> --wifi-auth wpa-psk --wifi-psk <span class="s">"你的Wi-Fi密码"</span> \
+  --ipv4-method auto</pre>
+      </div>
+      <p>需要固定 IP 时，把最后一段换成静态参数：</p>
+      <div class="code">
+        <pre>network update wlan0 --wifi-mode infrastructure \
+  --wifi-ssid <span class="s">"你的WLAN名称"</span> --wifi-auth wpa-psk --wifi-psk <span class="s">"你的Wi-Fi密码"</span> \
+  --ipv4-method static --ipv4-address <span class="s">192.168.11.50/24</span> \
+  --ipv4-gateway <span class="s">192.168.11.1</span> --ipv4-nameserver <span class="s">192.168.11.1</span></pre>
+      </div>
+      <div class="callout info">
+        <div class="h">SSH 里记得加 ha 前缀</div>
+        <p>通过 SSH 登录时，把上面每条命令开头的 <code>network</code> 换成 <code>ha network</code>。成功会打印 <code>Command completed successfully</code>。</p>
+      </div>
+
+      <h3>4. 复核结果</h3>
+      <div class="code">
+        <pre>network info
+<span class="c"># 看 wlan0 的 state 是否为 connected、ipv4 是否拿到地址</span></pre>
+      </div>
+    </section>
+
+    <section id="usb">
+      <h2><span class="num">04</span>方法 C：CONFIG U 盘（首次开机就带网）</h2>
+      <p class="sub">盒子没有网口、又不想接显示器键盘时用。系统启动时会自动导入 U 盘里的网络配置。</p>
+
+      <ol class="steps">
+        <li>
+          <span class="st">准备 U 盘</span>
+          格式化为 <b>FAT32</b>，卷标必须是 <code>CONFIG</code>（全大写）。
+        </li>
+        <li>
+          <span class="st">建目录与连接文件</span>
+          在 U 盘根目录建 <code>network/</code>，里面放一个无扩展名的文件 <code>my-network</code>。
+        </li>
+        <li>
+          <span class="st">写入 NetworkManager 连接配置</span>
+          <div class="code">
+            <pre>[connection]
+id=my-network
+uuid=<span class="s">生成一个 UUID，例如 72111c67-4a5d-4d5c-925e-f8ee26efb3c3</span>
+type=802-11-wireless
+
+[802-11-wireless]
+mode=infrastructure
+ssid=<span class="s">你的WLAN名称</span>
+<span class="c"># 隐藏网络去掉下一行注释</span>
+#hidden=true
+
+[802-11-wireless-security]
+key-mgmt=wpa-psk
+psk=<span class="s">你的Wi-Fi密码</span>
+
+[ipv4]
+method=auto
+
+[ipv6]
+addr-gen-mode=stable-privacy
+method=auto</pre>
+          </div>
+        </li>
+        <li>
+          <span class="st">插上 U 盘再上电</span>
+          保持 U 盘插着直到启动完成。导入成功后可以拔掉，配置已写入系统内部。
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <div class="h">只对 Home Assistant OS 有效</div>
+        <p>这种导入由 OS 的配置机制处理，其他安装方式不认这个目录结构。格式若有变动，以官方 <a href="https://www.home-assistant.io/docs/configuration/network/" target="_blank" rel="noopener">网络文档</a> 与 OS 仓库说明为准。</p>
+      </div>
+    </section>
+
+    <section id="verify">
+      <h2><span class="num">05</span>验证连接</h2>
+      <div class="tw">
+        <table>
+          <thead><tr><th>检查项</th><th>在哪看</th><th>期望结果</th></tr></thead>
+          <tbody>
+            <tr><td>接口状态</td><td><code>network info</code> 或网络页</td><td><code>wlan0</code> 为 <code>connected</code>，有 IPv4 地址</td></tr>
+            <tr><td>网页可达</td><td>浏览器</td><td><code>http://homeassistant.local/</code> 或新 IP 能打开概览</td></tr>
+            <tr><td>能上外网</td><td>设置 → 系统 → 日志</td><td>无 DNS 解析失败、无 <code>Network is unreachable</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">
+        <div class="h">有线可以一起留着</div>
+        <p>HAOS 允许 <code>end0</code> 与 <code>wlan0</code> 并存，默认路由由系统决定。若发现走了无线但速度慢，可拔网线或在路由器侧固定走有线。</p>
+      </div>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="num">06</span>排障表</h2>
+      <p class="sub">按现象找行，别按猜测改配置。</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>现象</th><th>最可能的原因</th><th>处理</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>网络页没有 <code>wlan0</code> 标签</td>
+              <td>驱动未加载 / 网卡未被识别 / 板型不符</td>
+              <td>SSH 执行 <code>ha network info</code> 看接口列表；执行 <code>dmesg | grep -i -E "aic8800|wlan"</code> 看驱动日志；确认板型为 R69MAX。</td>
+            </tr>
+            <tr>
+              <td>搜不到自己的 SSID</td>
+              <td>SSID 被隐藏、路由器 5GHz 信道不被支持、信号太远</td>
+              <td>手动输入 SSID 并勾选隐藏网络；先用 2.4GHz 频段试；靠近路由器。</td>
+            </tr>
+            <tr>
+              <td>保存后网页打不开</td>
+              <td>浏览器还在用旧地址</td>
+              <td>换 <code>homeassistant.local</code>；或插回网线、进路由器后台查新 IP。</td>
+            </tr>
+            <tr>
+              <td>认证失败 / 一直重连</td>
+              <td>密码错、安全类型选错、输入了全角字符</td>
+              <td>重新输入密码；家用路由器选 <code>WPA-PSK</code>；确认没有多余空格。</td>
+            </tr>
+            <tr>
+              <td>连上了但拿不到 IP</td>
+              <td>路由器 DHCP 池满、MAC 过滤、静态 IP 冲突</td>
+              <td>检查路由器 DHCP 与 MAC 过滤；本镜像已固定 Wi-Fi MAC，避免随机 MAC 拿到异常租约。</td>
+            </tr>
+            <tr>
+              <td>想彻底重来</td>
+              <td>配置被改乱</td>
+              <td>网络页对应接口点 <b>重置配置</b> 再保存；或接回有线后从 CLI 重新下发。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout danger">
+        <div class="h">最后手段：清空网络配置</div>
+        <p>物理控制台 <code>ha &gt;</code> 下输入 <code>login</code> 进 shell，执行 <code>rm -r /mnt/overlay/etc/NetworkManager/system-connections</code> 再 <code>reboot</code>。这会把<b>所有</b>接口的保存配置（含静态 IP 和已存 Wi-Fi）一起删掉，重启后需重新配置。</p>
+      </div>
+    </section>
+
+    <section id="shots">
+      <h2><span class="num">07</span>截图清单</h2>
+      <p class="sub">本页 10–12 号配图仍是占位框：把同名文件放进 <code>assets/</code>，刷新页面自动替换。</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>文件名</th><th>要拍什么</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr><td><code>06-dashboard.jpg</code></td><td>登录后的概览</td><td>已就位</td></tr>
+            <tr><td><code>07-settings-system.jpg</code></td><td>设置 → 系统</td><td>已就位</td></tr>
+            <tr><td><code>08-network-end0.jpg</code></td><td>网络页 / end0 标签</td><td>已就位</td></tr>
+            <tr><td><code>09-network-wlan0.jpg</code></td><td>wlan0 标签 + Wi-Fi 面板</td><td>已就位</td></tr>
+            <tr><td><code>10-wifi-list.jpg</code></td><td>搜索网络展开的 SSID 列表</td><td>待补（建议给他人 SSID 打码）</td></tr>
+            <tr><td><code>11-wifi-password.jpg</code></td><td>安全类型 + 密码表单</td><td>待补（密码打码）</td></tr>
+            <tr><td><code>12-save-dialog.jpg</code></td><td>保存后的断线确认弹窗</td><td>待补</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">
+        <div class="h">缺的三张为什么没拍</div>
+        <p>它们出现在「选中实际 WLAN 并保存」之后，会真的把这台盒子切到 Wi-Fi 上。为了不打断当前有线连接、也不暴露真实 SSID，这一步留给实际配置的人补拍。</p>
+      </div>
+    </section>
+
+    <section id="refs">
+      <h2><span class="num">08</span>参考来源</h2>
+      <ul>
+        <li><a href="https://www.home-assistant.io/docs/configuration/network/" target="_blank" rel="noopener">Home Assistant · Network</a> —— Wi-Fi 连接、静态 IP、重置与命令行（本页据此核对）。</li>
+        <li><a href="https://contributors.home-assistant.io/os/operating-system/networking/" target="_blank" rel="noopener">Home Assistant OS · Configure networking</a> —— OS 侧基于 NetworkManager 的配置机制。</li>
+        <li><a href="https://www.home-assistant.io/integrations/network/" target="_blank" rel="noopener">Network integration</a> —— 网络集成、主机名与接口检测。</li>
+        <li><a href="https://github.com/home-assistant/operating-system" target="_blank" rel="noopener">operating-system 仓库</a> —— CONFIG U 盘导入的网络配置格式。</li>
+      </ul>
+
+            <div class="pager">
+        <a href="/zh/homeassistant/onboarding/">
+          <div class="dir">← 上一篇</div>
+          <div class="ttl">初始化 Home Assistant</div>
+        </a>
+        <a href="/zh/homeassistant/">
+          <div class="dir">分类</div>
+          <div class="ttl">Home Assistant 全部指南</div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="page">
+      <p>实测环境：R69MAX（RK3528）· Home Assistant OS · HA Core <code>2026.11.1</code> · 简体中文界面。其他 RK3528 盒子的 DTS 与无线网卡可能不同，请勿直接套用。</p>
+    </footer>
+
+  </main>
+</div>
+</div>
+
+<script>
+  document.querySelectorAll('.code').forEach(function (box) {
+    var btn = document.createElement('button');
+    btn.className = 'copy';
+    btn.type = 'button';
+    btn.textContent = '复制';
+    btn.addEventListener('click', function () {
+      var pre = box.querySelector('pre');
+      var text = pre.innerText.replace(/^\s*#.*$/gm, '').trim();
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('done'); }, 1600);
+      }).catch(function () {
+        btn.textContent = '复制失败';
+        setTimeout(function () { btn.textContent = '复制'; }, 1600);
+      });
+    });
+    box.appendChild(btn);
+  });
+</script>
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/homeassistant/wlan/">English version</a>
+    <a href="/zh/homeassistant/">全部指南</a>
+  </div>
+</footer>
+
+</body>
+</html>

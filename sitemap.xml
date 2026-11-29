@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://blog.stoepfarm.cn/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/zh/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/homeassistant/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/homeassistant/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/homeassistant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/zh/homeassistant/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/homeassistant/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/homeassistant/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/homeassistant/onboarding/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/homeassistant/onboarding/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/homeassistant/onboarding/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/onboarding/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/zh/homeassistant/onboarding/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/homeassistant/onboarding/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/homeassistant/onboarding/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/onboarding/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/homeassistant/wlan/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/homeassistant/wlan/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/homeassistant/wlan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/wlan/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/zh/homeassistant/wlan/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/homeassistant/wlan/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/homeassistant/wlan/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/wlan/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/hypervisor/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/hypervisor/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/hypervisor/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/hypervisor/"/>
+  </url>
+  <url>
+    <loc>https://blog.stoepfarm.cn/zh/hypervisor/</loc>
+    <lastmod>2026-11-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://blog.stoepfarm.cn/hypervisor/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://blog.stoepfarm.cn/zh/hypervisor/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/hypervisor/"/>
+  </url>
+</urlset>

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Adding WLAN · Stoepfarm</title>
+<meta name="description" content="Adding Wi-Fi on Home Assistant OS (R69MAX / RK3528 / AIC8800): the Settings → System → Network path captured live, the ha network command line, a CONFIG USB fallback, and troubleshooting.">
+<link rel="alternate" hreflang="en" href="/homeassistant/wlan/">
+<link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/wlan/">
+<link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/wlan/">
+<link rel="canonical" href="https://blog.stoepfarm.cn/homeassistant/wlan/">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="in">
+    <a class="brand" href="/"><span class="dot"></span>Stoepfarm</a>
+    <nav class="site-nav">
+      <a href="/homeassistant/" aria-current="page">Home Assistant</a>
+      <a href="/hypervisor/">Hypervisor</a>
+    </nav>
+    <div class="lang-switch">
+      <a href="/homeassistant/wlan/" aria-current="true">EN</a>
+      <a href="/zh/homeassistant/wlan/">中文</a>
+    </div>
+  </div>
+</header>
+
+<header class="hero">
+  <div class="hero-in">
+    <div class="crumb"><a href="/">Stoepfarm</a> ／ <a href="/homeassistant/">Home Assistant</a> ／ Guide</div>
+    <h1>Adding WLAN</h1>
+    <p class="lede">
+      Once onboarding is done the box can leave the Ethernet cable behind. This guide finishes
+      the job: the standard web UI path, the command line for when the web UI is unreachable,
+      and a CONFIG USB stick that brings Wi-Fi up on the very first boot.
+    </p>
+    <div class="facts">
+      <span class="fact">Interfaces <b>end0 + wlan0</b></span>
+      <span class="fact">Path <b>Settings → System → Network</b></span>
+      <span class="fact">Takes <b>~3 minutes</b></span>
+      <span class="fact">Needs <b>admin account</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<div class="layout">
+
+  <nav class="toc" aria-label="Contents">
+    <p class="t">On this page</p>
+    <ol>
+      <li><a href="#tldr">Three steps</a></li>
+      <li><a href="#prereq">Before you start</a></li>
+      <li><a href="#ui">Method A: web UI</a></li>
+      <li><a href="#cli">Method B: command line</a></li>
+      <li><a href="#usb">Method C: CONFIG USB</a></li>
+      <li><a href="#verify">Verify</a></li>
+      <li><a href="#trouble">Troubleshooting</a></li>
+      <li><a href="#shots">Screenshot status</a></li>
+      <li><a href="#refs">References</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+      <div class="callout info" style="margin-top:0">
+        <div class="h">Hardware and image</div>
+        <p>Verified on <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528">homeassistant-r69max-rk3528</a> — the Home Assistant OS port for the R69MAX (RK3528). Images, installers and checksums: <a href="https://github.com/kidd8509/homeassistant-r69max-rk3528/releases/tag/v1.0">release v1.0</a>.</p>
+      </div>
+
+
+    <section id="tldr">
+      <h2><span class="num">00</span>Three steps</h2>
+      <p class="sub">If you just want it connected, this is the whole story.</p>
+      <div class="tldr">
+        <div class="card">
+          <div class="k">Step 1</div>
+          <div class="v">Open <code>http://homeassistant.local/</code> over <b>Ethernet</b> and log in with the account you created during onboarding.</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 2</div>
+          <div class="v">Go to <b>Settings → System → Network</b>, pick the <code>wlan0</code> tab, expand <b>Wi-Fi</b> and select <b>Search networks</b>.</div>
+        </div>
+        <div class="card">
+          <div class="k">Step 3</div>
+          <div class="v">Choose your SSID, enter the password, save. When the box reconnects, use the <b>new IP</b> or the hostname.</div>
+        </div>
+      </div>
+
+      <div class="callout info">
+        <div class="h">Home Assistant OS only</div>
+        <p>This settings page is provided by the Supervisor and exists only on <b>Home Assistant OS</b> — the image this repository builds. On Home Assistant Container, Wi-Fi belongs to the host OS. See the <a href="https://www.home-assistant.io/docs/configuration/network/" target="_blank" rel="noopener">official network docs</a>.</p>
+      </div>
+    </section>
+
+    <section id="prereq">
+      <h2><span class="num">01</span>Before you start</h2>
+      <ul class="check">
+        <li>You can open the web UI and <b>log in as an administrator</b>. No account yet? Do <a href="/homeassistant/onboarding/">onboarding</a> first.</li>
+        <li>The Wi-Fi adapter was detected: the Network page shows a <code>wlan0</code> tab. On the R69MAX the AIC8800 comes up correctly, alongside <code>end0</code> for Ethernet.</li>
+        <li>You know the SSID and password. Hidden networks have to be typed in by hand.</li>
+        <li>You know the security type: <code>Open</code>, <code>WEP</code> or <code>WPA-PSK</code>. Home routers are almost always the last one.</li>
+      </ul>
+
+      <div class="callout warn">
+        <div class="h">Saving briefly drops the connection</div>
+        <p>The moment the profile changes, the box moves from wired to wireless (or from old network to new), and the page disconnects for seconds to tens of seconds. That is expected — <b>do not hammer the old address</b>. Find the new one instead.</p>
+      </div>
+    </section>
+
+    <section id="ui">
+      <h2><span class="num">02</span>Method A: web UI (recommended)</h2>
+      <p class="sub">The official path, and the focus of this page. Every image below is a live capture.</p>
+
+      <ol class="steps">
+        <li>
+          <span class="st">Open Home Assistant and confirm you are logged in</span>
+          Sign in with the owner account from onboarding; you land on <b>Overview</b>, greeted by that account's name.
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/en/06-dashboard.jpg" alt="Overview page after login">
+            <figcaption>Live capture · Overview. The greeting shows the owner account you signed in with</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">Go to Settings → System</span>
+          Select <b>Settings</b> at the bottom left, then <b>System</b>. This list holds home information, updates, repairs, logs, network, storage and hardware.
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/en/07-settings-system.jpg" alt="Settings → System page listing network among other entries">
+            <figcaption>Live capture · Settings → System. Network sits lower in the list</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">Open Network and switch to wlan0</span>
+          The upper card is <b>Hostname</b>; below it sits <b>Configure network interfaces</b> with one tab per interface: <code>end0</code> (wired) and <code>wlan0</code> (wireless).
+          <div class="callout info">
+            <div class="h">No wlan0 tab?</div>
+            <p>Then the system did not find a wireless card. Check that the board matches the R69MAX this repository targets, then see the driver commands in <a href="#trouble">troubleshooting</a>. Other boards may name the interface <code>wlp1s0</code> and the like.</p>
+          </div>
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/en/08-network-end0.jpg" alt="Network page with end0 tab selected, IPv4 and IPv6 sections">
+            <figcaption>Live capture · the page opens on <code>end0</code> (wired). No Wi-Fi options here yet</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">Expand Wi-Fi and search networks</span>
+          With <code>wlan0</code> selected, a <b>Wi-Fi</b> section appears (expanded by default) holding a single button: <b>Search networks</b>. Select it and the box scans for visible SSIDs.
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/network/en/09-network-wlan0.jpg" alt="wlan0 tab with Wi-Fi section and Search networks button">
+            <figcaption>Live capture · the Wi-Fi panel under <code>wlan0</code></figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">Pick your WLAN from the list</span>
+          <b>Search networks</b> expands a dropdown of nearby networks with signal strength. Select yours.
+          <figure class="shot" data-file="/assets/img/homeassistant/network/en/10-wifi-list.jpg" data-hint="Pending: the SSID dropdown after Search networks (mask your neighbours' names)">
+            <img src="/assets/img/homeassistant/network/en/10-wifi-list.jpg" alt="Wi-Fi list after searching" onerror="this.style.display='none';this.parentElement.classList.add('is-empty')">
+            <figcaption>10 · select your WLAN</figcaption>
+          </figure>
+          <p class="note">Hidden networks are not in the list — type the SSID in the same field instead.</p>
+        </li>
+
+        <li>
+          <span class="st">Choose the security type and enter the password</span>
+          Selecting an SSID reveals <code>Open</code> / <code>WEP</code> / <code>WPA-PSK</code> and a <b>Wi-Fi password</b> field. Passwords are case-sensitive; watch out for full-width characters from an IME.
+          <figure class="shot" data-file="/assets/img/homeassistant/network/en/11-wifi-password.jpg" data-hint="Pending: the filled security type and password form, password masked">
+            <img src="/assets/img/homeassistant/network/en/11-wifi-password.jpg" alt="Security type and password form" onerror="this.style.display='none';this.parentElement.classList.add('is-empty')">
+            <figcaption>11 · WPA-PSK and the password</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">Save, and accept the disconnect warning</span>
+          Select <b>Save</b> at the bottom right of the card. Home Assistant warns that the current connection may drop — confirm, and the box starts moving to the new network.
+          <figure class="shot" data-file="/assets/img/homeassistant/network/en/12-save-dialog.jpg" data-hint="Pending: the may-lose-connection dialog shown after Save">
+            <img src="/assets/img/homeassistant/network/en/12-save-dialog.jpg" alt="Disconnect confirmation dialog" onerror="this.style.display='none';this.parentElement.classList.add('is-empty')">
+            <figcaption>12 · confirm the warning</figcaption>
+          </figure>
+        </li>
+
+        <li>
+          <span class="st">Reopen with the new address</span>
+          Wait 10–30 seconds, then use the address the router leased to <code>wlan0</code>, or the hostname:
+          <div class="code">
+            <pre>http://homeassistant.local/
+<span class="c"># or the new DHCP lease for wlan0 from the router; HTTP listens on 80</span>
+http://<span class="s">192.168.x.x</span>/</pre>
+          </div>
+          <div class="callout ok">
+            <div class="h">What success looks like</div>
+            <p>Overview opens again, and on the <b>Network</b> page <code>wlan0</code> reports connected with an IPv4 address. Only then pull the cable.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section id="cli">
+      <h2><span class="num">03</span>Method B: command line</h2>
+      <p class="sub">For when the web UI is unreachable — including the case where you just locked yourself out. Two ways in:</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Access</th><th>How</th><th>Command style</th></tr></thead>
+          <tbody>
+            <tr><td>Physical console</td><td>Monitor plus USB keyboard on the box; the <code>ha &gt;</code> prompt appears at boot</td><td>Type <code>network info</code> — <b>no</b> <code>ha</code> prefix</td></tr>
+            <tr><td>SSH</td><td><code>ssh root@&lt;device IP&gt;</code>, default password <code>1234</code> on this image, port 22</td><td>Prefix every command with <code>ha</code>, e.g. <code>ha network info</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>1. Confirm the wireless interface name</h3>
+      <div class="code">
+        <pre><span class="c"># physical console</span>
+network info
+<span class="c"># over SSH</span>
+ha network info</pre>
+      </div>
+      <p>Look for the wireless interface, normally <code>wlan0</code>. Substitute the real name if it differs.</p>
+
+      <h3>2. Scan for networks</h3>
+      <div class="code">
+        <pre>network scan wlan0</pre>
+      </div>
+
+      <h3>3. Write the SSID and password</h3>
+      <div class="code">
+        <pre>network update wlan0 --wifi-mode infrastructure \
+  --wifi-ssid <span class="s">"Your WLAN"</span> --wifi-auth wpa-psk --wifi-psk <span class="s">"your wi-fi password"</span> \
+  --ipv4-method auto</pre>
+      </div>
+      <p>For a fixed address, replace the last segment with static parameters:</p>
+      <div class="code">
+        <pre>network update wlan0 --wifi-mode infrastructure \
+  --wifi-ssid <span class="s">"Your WLAN"</span> --wifi-auth wpa-psk --wifi-psk <span class="s">"your wi-fi password"</span> \
+  --ipv4-method static --ipv4-address <span class="s">192.168.11.50/24</span> \
+  --ipv4-gateway <span class="s">192.168.11.1</span> --ipv4-nameserver <span class="s">192.168.11.1</span></pre>
+      </div>
+      <div class="callout info">
+        <div class="h">Remember the ha prefix over SSH</div>
+        <p>When you are logged in through SSH, every command above starts with <code>ha</code>: <code>ha network update …</code>. Success prints <code>Command completed successfully</code>.</p>
+      </div>
+
+      <h3>4. Check the result</h3>
+      <div class="code">
+        <pre>network info
+<span class="c"># wlan0 should show state=connected and an IPv4 address</span></pre>
+      </div>
+    </section>
+
+    <section id="usb">
+      <h2><span class="num">04</span>Method C: CONFIG USB (network from first boot)</h2>
+      <p class="sub">For a box with no Ethernet port and no monitor. The system imports the network profile from the stick at boot.</p>
+
+      <ol class="steps">
+        <li>
+          <span class="st">Prepare the stick</span>
+          FAT32, and the volume label must be <code>CONFIG</code> (upper case).
+        </li>
+        <li>
+          <span class="st">Create the folder and file</span>
+          At the root, create <code>network/</code> and inside it a file named <code>my-network</code>, with no extension.
+        </li>
+        <li>
+          <span class="st">Write the NetworkManager profile</span>
+          <div class="code">
+            <pre>[connection]
+id=my-network
+uuid=<span class="s">generate one, e.g. 72111c67-4a5d-4d5c-925e-f8ee26efb3c3</span>
+type=802-11-wireless
+
+[802-11-wireless]
+mode=infrastructure
+ssid=<span class="s">Your WLAN</span>
+<span class="c"># uncomment for a hidden network</span>
+#hidden=true
+
+[802-11-wireless-security]
+key-mgmt=wpa-psk
+psk=<span class="s">your wi-fi password</span>
+
+[ipv4]
+method=auto
+
+[ipv6]
+addr-gen-mode=stable-privacy
+method=auto</pre>
+          </div>
+        </li>
+        <li>
+          <span class="st">Plug in, then power on</span>
+          Keep the stick inserted until boot completes. Once imported, the profile lives on the system and the stick can be removed.
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <div class="h">Home Assistant OS only</div>
+        <p>This import is handled by the OS configuration mechanism; other installation types ignore the layout. If the format changes, trust the <a href="https://www.home-assistant.io/docs/configuration/network/" target="_blank" rel="noopener">official network docs</a> over this page.</p>
+      </div>
+    </section>
+
+    <section id="verify">
+      <h2><span class="num">05</span>Verify</h2>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Check</th><th>Where</th><th>Expected</th></tr></thead>
+          <tbody>
+            <tr><td>Interface state</td><td><code>network info</code> or the Network page</td><td><code>wlan0</code> is <code>connected</code> with an IPv4 address</td></tr>
+            <tr><td>Web reachable</td><td>Browser</td><td><code>http://homeassistant.local/</code> or the new IP opens Overview</td></tr>
+            <tr><td>Outbound works</td><td>Settings → System → Logs</td><td>No DNS failures, no <code>Network is unreachable</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">
+        <div class="h">Wired can stay</div>
+        <p>HAOS allows <code>end0</code> and <code>wlan0</code> to coexist; the system picks the default route. If traffic goes over Wi-Fi and feels slow, unplug the cable or pin the preferred path on the router.</p>
+      </div>
+    </section>
+
+    <section id="trouble">
+      <h2><span class="num">06</span>Troubleshooting</h2>
+      <p class="sub">Match the symptom; do not guess at configuration.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>No <code>wlan0</code> tab</td>
+              <td>Driver not loaded / card not detected / wrong board</td>
+              <td><code>ha network info</code> to list interfaces; <code>dmesg | grep -i -E "aic8800|wlan"</code> for driver messages; confirm the board is an R69MAX</td>
+            </tr>
+            <tr>
+              <td>Your SSID is not listed</td>
+              <td>Hidden SSID, unsupported 5 GHz channel, out of range</td>
+              <td>Type the SSID manually and mark it hidden; try 2.4 GHz first; move closer</td>
+            </tr>
+            <tr>
+              <td>Web UI gone after saving</td>
+              <td>The browser still holds the old address</td>
+              <td>Try <code>homeassistant.local</code>; or re-plug Ethernet and read the new lease from the router</td>
+            </tr>
+            <tr>
+              <td>Auth failure / reconnect loop</td>
+              <td>Wrong password, wrong security type, full-width characters</td>
+              <td>Re-enter the password; pick <code>WPA-PSK</code> for home routers; check for stray spaces</td>
+            </tr>
+            <tr>
+              <td>Connected but no IP</td>
+              <td>DHCP pool exhausted, MAC filtering, address conflict</td>
+              <td>Check the router's DHCP range and MAC filter; this image pins the Wi-Fi MAC so leases stay stable</td>
+            </tr>
+            <tr>
+              <td>Start over completely</td>
+              <td>Configuration got messy</td>
+              <td><b>Reset configuration</b> on the interface, then save; or reapply from the CLI over Ethernet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout danger">
+        <div class="h">Last resort: wipe the network settings</div>
+        <p>At the physical <code>ha &gt;</code> console, run <code>login</code> to reach a shell, then <code>rm -r /mnt/overlay/etc/NetworkManager/system-connections</code> and <code>reboot</code>. This deletes the saved profile of <b>every</b> interface — static IPs and stored Wi-Fi included — so everything must be reconfigured.</p>
+      </div>
+    </section>
+
+    <section id="shots">
+      <h2><span class="num">07</span>Screenshot status</h2>
+      <p class="sub">Images 10–12 are still placeholders. Drop the same filename into <code>/assets/img/homeassistant/network/en/</code> and it replaces the dashed frame automatically.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>File</th><th>What to capture</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td><code>06-dashboard.jpg</code></td><td>Overview after login</td><td>Done</td></tr>
+            <tr><td><code>07-settings-system.jpg</code></td><td>Settings → System</td><td>Done</td></tr>
+            <tr><td><code>08-network-end0.jpg</code></td><td>Network page, end0 tab</td><td>Done</td></tr>
+            <tr><td><code>09-network-wlan0.jpg</code></td><td>wlan0 tab with the Wi-Fi panel</td><td>Done</td></tr>
+            <tr><td><code>10-wifi-list.jpg</code></td><td>The SSID dropdown</td><td>Pending (mask neighbours)</td></tr>
+            <tr><td><code>11-wifi-password.jpg</code></td><td>Security type and password form</td><td>Pending (mask the password)</td></tr>
+            <tr><td><code>12-save-dialog.jpg</code></td><td>Disconnect warning after saving</td><td>Pending</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info">
+        <div class="h">Why those three are missing</div>
+        <p>They only exist after selecting a real WLAN and saving — which moves this box onto Wi-Fi and would expose the actual SSID. Whoever configures the network takes those shots.</p>
+      </div>
+    </section>
+
+    <section id="refs">
+      <h2><span class="num">08</span>References</h2>
+      <ul>
+        <li><a href="https://www.home-assistant.io/docs/configuration/network/" target="_blank" rel="noopener">Home Assistant · Network</a> — Wi-Fi, static IP, reset and the CLI.</li>
+        <li><a href="https://contributors.home-assistant.io/os/operating-system/networking/" target="_blank" rel="noopener">Home Assistant OS · Configure networking</a> — the NetworkManager mechanics underneath.</li>
+        <li><a href="https://www.home-assistant.io/integrations/network/" target="_blank" rel="noopener">Network integration</a> — hostname and adapter detection.</li>
+        <li><a href="https://github.com/home-assistant/operating-system" target="_blank" rel="noopener">operating-system repository</a> — the CONFIG USB import format.</li>
+      </ul>
+
+      <div class="pager">
+        <a href="/homeassistant/onboarding/">
+          <div class="dir">← Previous</div>
+          <div class="ttl">Onboarding Home Assistant</div>
+        </a>
+        <a href="/homeassistant/">
+          <div class="dir">Category</div>
+          <div class="ttl">All Home Assistant guides</div>
+        </a>
+      </div>
+    </section>
+
+    <footer class="page">
+      <p>Measured on an R69MAX (RK3528) running Home Assistant OS, HA Core <code>2026.11.1</code>, English UI. Other RK3528 boxes differ in DTS and wireless hardware — do not transplant this blindly.</p>
+    </footer>
+
+  </main>
+</div>
+</div>
+
+<footer class="site-footer">
+  <div class="in">
+    <span>© 2026 Stoepfarm</span>
+    <a href="/zh/homeassistant/wlan/">简体中文版本</a>
+    <a href="/homeassistant/">All guides</a>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.code').forEach(function (box) {
+    var btn = document.createElement('button');
+    btn.className = 'copy';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      var pre = box.querySelector('pre');
+      var text = pre.innerText.replace(/^\s*#.*$/gm, '').trim();
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied';
+        btn.classList.add('done');
+        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1600);
+      }).catch(function () {
+        btn.textContent = 'Failed';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1600);
+      });
+    });
+    box.appendChild(btn);
+  });
+</script>
+</body>
+</html>
