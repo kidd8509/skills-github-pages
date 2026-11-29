@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Midea Smart Home · Stoepfarm</title>
-<meta name="description" content="Install and configure the Midea Smart Home custom integration on Home Assistant OS: HACS or manual install, LAN / hybrid / manual device setup, entities, cloud statistics and troubleshooting.">
+<meta name="description" content="Install and configure the Midea Smart Home custom integration on Home Assistant OS: Marketplace, HACS or manual install, LAN / hybrid / manual device setup, entities, cloud statistics and troubleshooting.">
 <link rel="alternate" hreflang="en" href="/homeassistant/midea/">
 <link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/midea/">
 <link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/midea/">
@@ -40,7 +40,7 @@
     <div class="facts">
       <span class="fact">Devices <b>38 families</b></span>
       <span class="fact">Path <b>Settings → Devices &amp; services</b></span>
-      <span class="fact">Install <b>HACS or manual</b></span>
+      <span class="fact">Install <b>Marketplace or manual</b></span>
       <span class="fact">Core <b>2026.11.1</b></span>
     </div>
   </div>
@@ -70,7 +70,7 @@
 
       <div class="callout info" style="margin-top:0">
         <div class="h">What was tested here</div>
-        <p>Installed on the R69MAX (RK3528) Home Assistant OS box, HA Core <code>2026.11.1</code>. The component is <b>Midea Smart Home 26.11.1</b> from the <code>feat/cloud-hybrid</code> branch, copied in manually because this system does not run HACS. The LAN scan found two V3 appliances — a range hood (<code>0xB6</code>) and a clothes dryer (<code>0xDC</code>). The Meiju sign-in screens are live captures; no account credentials were submitted while writing this page, so the entity, statistics and options sections are documented from the integration itself and labelled where that matters.</p>
+        <p>Installed on the R69MAX (RK3528) Home Assistant OS box, HA Core <code>2026.11.1</code>. The component is <b>Midea Smart Home 26.11.1</b> from the <code>feat/cloud-hybrid</code> branch, copied in manually because the repository is not in the Marketplace catalog and the branch had to be pinned. The LAN scan found two V3 appliances — a range hood (<code>0xB6</code>) and a clothes dryer (<code>0xDC</code>). The Meiju sign-in screens are live captures; no account credentials were submitted while writing this page, so the entity, statistics and options sections are documented from the integration itself and labelled where that matters.</p>
       </div>
 
     <section id="tldr">
@@ -79,7 +79,7 @@
       <div class="tldr">
         <div class="card">
           <div class="k">Step 1</div>
-          <div class="v">Put <code>midea_smart_home</code> inside <code>/config/custom_components/</code> and restart Home Assistant — or let HACS do both.</div>
+          <div class="v">Put <code>midea_smart_home</code> inside <code>/config/custom_components/</code> and restart Home Assistant — or let the Marketplace do both.</div>
         </div>
         <div class="card">
           <div class="k">Step 2</div>
@@ -148,19 +148,62 @@
         <li><b>Same L2 network.</b> Discovery uses a broadcast; HA and the appliances must be on the same subnet unless you scan by IP (see below).</li>
         <li>An <b>owner/admin account</b> in Home Assistant. Adding an integration is an admin action.</li>
         <li><b>Internet access from Home Assistant</b> for the first setup: Python requirements (<code>lupa</code>, <code>pycryptodome</code>) install from PyPI, and the Meiju API is used for login and token retrieval.</li>
-        <li>Optional: <b>HACS</b>. Not required — the manual path is fully supported and is what this box uses.</li>
+        <li>Optional: a <b>GitHub connection</b> for the Marketplace when you add a custom repository. Neither GitHub nor HACS is needed for the manual path used here.</li>
       </ul>
     </section>
 
     <section id="install">
       <h2><span class="num">03</span>Install</h2>
-      <p class="sub">Pick one path. Both end with the same folder layout and a Core restart.</p>
+      <p class="sub">Three routes to the same folder. On 2026.11 and newer the native Marketplace comes first; HACS still works if you already run it. The manual copy is what this box uses, because it pins a branch.</p>
 
-      <h3>Method A: HACS custom repository</h3>
+      <h3>Method A: Marketplace (native, 2026.11+)</h3>
+      <p>
+        Home Assistant now ships a built-in <b>Marketplace</b>: <b>Settings → Marketplace</b>. It
+        installs community integrations, dashboards, themes and templates, and it takes over the job
+        HACS used to do — an existing HACS install is migrated into it on upgrade. HACS itself is a
+        third-party component, not part of HAOS, which is why a fresh system has no HACS entry in
+        <b>Settings → Devices &amp; services</b>.
+      </p>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/00-marketplace.jpg" alt="Marketplace browse page filtered on Midea, listing Midea AC LAN, Midea Ac Py, Midea Auto Cloud and others">
+        <figcaption>Live capture · Settings → Marketplace, filtered on Midea. The catalog has several Midea integrations, but not <code>Cyborg2017/midea_smart_home</code></figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li>
+          <span class="st">Open Settings → Marketplace and search for Midea</span>
+          Browsing and installing from the catalog works without an account. This repository is not in
+          the catalog, so the next step is the escape hatch in the top right: <b>Add from link</b>.
+        </li>
+        <li>
+          <span class="st">Add the GitHub link</span>
+          Paste <code style="white-space:normal;word-break:break-all">https://github.com/Cyborg2017/midea_smart_home</code>
+          and choose <b>Add</b>. Adding a repository needs a GitHub connection: Home Assistant shows a
+          URL and a one-time code, you confirm it on GitHub, and the connection continues on its own.
+          No GitHub password is entered in Home Assistant, and the connection can be revoked later.
+        </li>
+        <li>
+          <span class="st">Install, then restart</span>
+          The Marketplace writes the integration into <code>custom_components</code> and leaves a
+          <b>restart required</b> repair until you restart Core. The steps below for finding it in
+          <b>Add integration</b> are the same.
+        </li>
+      </ol>
+
+      <figure class="shot">
+        <img src="/assets/img/homeassistant/midea/en/00-marketplace-link.jpg" alt="Add from a GitHub link dialog with the Midea Smart Home repository URL filled in">
+        <figcaption>Live capture · Add from a GitHub link, the route for a repository that is not in the catalog. The GitHub connection is a device code, not a password</figcaption>
+      </figure>
+
+      <p class="note">The Marketplace installs the repository's published/default version. This page is written against <code>feat/cloud-hybrid</code> <code>26.11.1</code>; to pin that branch, use Method C.</p>
+
+      <h3>Method B: HACS (older releases, or already installed)</h3>
+      <p>If you are on an older Home Assistant release or already run HACS, the custom-repository route still works. Current releases migrate an existing HACS config entry into the Marketplace on upgrade.</p>
       <ol class="steps">
         <li>
           <span class="st">Open HACS → Integrations</span>
-          In Home Assistant, go to <b>HACS</b>, select <b>Integrations</b>, open the <b>⋮</b> menu and choose <b>Custom repositories</b>.
+          Go to <b>HACS</b>, select <b>Integrations</b>, open the <b>⋮</b> menu and choose <b>Custom repositories</b>.
         </li>
         <li>
           <span class="st">Add the repository</span>
@@ -171,10 +214,10 @@
           Search for <b>Midea Smart Home</b>, open it, choose <b>Download</b>, then restart Home Assistant.
         </li>
       </ol>
-      <p class="note">HACS installs the repository's default branch. This guide was written against <code>feat/cloud-hybrid</code> <code>26.11.1</code>; the default branch may be a little newer, and the setup screens can differ in wording.</p>
+      <p class="note">HACS installs the repository's default branch too — same limitation as the Marketplace if you need <code>feat/cloud-hybrid</code> exactly.</p>
 
-      <h3>Method B: manual copy (used here)</h3>
-      <p>Use this when HACS is not installed, or when you need a specific branch rather than the default. The source for this page is <a href="https://github.com/Cyborg2017/midea_smart_home/tree/feat/cloud-hybrid" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code></a>.</p>
+      <h3>Method C: manual copy (used here)</h3>
+      <p>Use this when you need a specific branch rather than the published/default version, or when you prefer not to connect GitHub. The source for this page is <a href="https://github.com/Cyborg2017/midea_smart_home/tree/feat/cloud-hybrid" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code></a>.</p>
 
       <div class="code">
         <pre><span class="c"># on your workstation — take the branch, not the default checkout</span>
@@ -521,7 +564,8 @@ scp -r midea_smart_home/custom_components/midea_smart_home \
         <li><a href="https://github.com/Cyborg2017/midea_smart_home" target="_blank" rel="noopener">Cyborg2017/midea_smart_home</a> — source, issues and the default branch.</li>
         <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener">README on <code>feat/cloud-hybrid</code></a> — the feature list and supported-device matrix used here.</li>
         <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/SETUP_GUIDE.md" target="_blank" rel="noopener">Setup guide</a> and <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/AI_DEVICE_GUIDE.md" target="_blank" rel="noopener">AI device guide</a> — upstream walkthrough and mapping workflow.</li>
-        <li><a href="https://hacs.xyz/docs/faq/custom_repositories/" target="_blank" rel="noopener">HACS · Custom repositories</a> — the exact dialog behind Method A.</li>
+        <li><a href="https://www.home-assistant.io/integrations/marketplace/" target="_blank" rel="noopener">Home Assistant · Marketplace</a> — the native store and its GitHub connection, the path behind Method A.</li>
+        <li><a href="https://hacs.xyz/docs/faq/custom_repositories/" target="_blank" rel="noopener">HACS · Custom repositories</a> — the exact dialog behind Method B.</li>
         <li><a href="https://developers.home-assistant.io/docs/creating_integration_manifest/" target="_blank" rel="noopener">Home Assistant · Integration manifest</a> — requirements, version and config-flow rules.</li>
         <li>Prior art: <a href="https://github.com/sususweet/midea_auto_cloud" target="_blank" rel="noopener">midea_auto_cloud</a>, <a href="https://github.com/wuwentao/midea_ac_lan" target="_blank" rel="noopener">midea_ac_lan</a>, <a href="https://github.com/midea-lan/midea-local" target="_blank" rel="noopener">midea-local</a>.</li>
       </ul>
