@@ -46,3 +46,25 @@ post is added, edited or reordered.
   broken image, and the caption states the expected filename. Do not fake a screenshot.
 - Dates in listings are `YYYY-MM-DD`; the site is in English by default and the Chinese
   version is a translation, not a separate article.
+
+## Publishing
+
+`_authoring/publish.py` is the only push path. Git's smart-HTTP protocol to
+github.com is unreliable from this machine (timeouts, empty replies), so the
+script stages and commits locally and then creates the remote commit through
+the Git Data API on top of the current remote HEAD. History on the remote stays
+linear, whatever state the local branch is in.
+
+```bash
+python3 _authoring/publish.py -m "what changed"           # commit, publish, wait for the build
+python3 _authoring/publish.py -m "what changed" --dry-run # show the diff it would upload
+python3 _authoring/publish.py -m "what changed" --git     # plain git push, when the network allows
+```
+
+It diffs the working tree against the remote tree file by file, so a diverged
+local branch is not a problem. When it finishes it resets the local branch to
+`origin/main`; local commit SHAs will therefore differ from the ones the script
+printed. That is expected, not a lost commit.
+
+If a build does not show up on its own, the script's build wait will say so;
+`gh api -X POST repos/kidd8509/skills-github-pages/pages/builds` forces one.
