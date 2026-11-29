@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Midea Smart Home · Stoepfarm</title>
-<meta name="description" content="在 Home Assistant OS 上安装并配置 Midea Smart Home 自定义集成：市场、HACS 与手动安装、局域网 / 混合 / 手动三种添加方式、实体与云端统计、选项与排障。">
+<meta name="description" content="在 Home Assistant OS 上安装并配置 Midea Smart Home 自定义集成：市场安装、局域网 / 混合 / 手动三种添加方式、实体与云端统计、选项与排障。">
 <link rel="alternate" hreflang="en" href="/homeassistant/midea/">
 <link rel="alternate" hreflang="zh-Hans" href="/zh/homeassistant/midea/">
 <link rel="alternate" hreflang="x-default" href="https://blog.stoepfarm.cn/homeassistant/midea/">
@@ -39,7 +39,7 @@
     <div class="facts">
       <span class="fact">设备 <b>38 类</b></span>
       <span class="fact">路径 <b>设置 → 设备与服务</b></span>
-      <span class="fact">安装 <b>市场或手动</b></span>
+      <span class="fact">安装 <b>市场</b></span>
       <span class="fact">内核 <b>2026.11.1</b></span>
     </div>
   </div>
@@ -67,26 +67,21 @@
 
   <main>
 
-      <div class="callout info" style="margin-top:0">
-        <div class="h">本页的实测范围</div>
-        <p>在 R69MAX（RK3528）的 Home Assistant OS 上安装，HA Core <code>2026.11.1</code>，组件为 <code>feat/cloud-hybrid</code> 分支的 <b>Midea Smart Home 26.11.1</b>；该仓库不在市场目录里，而且要锁定分支，所以走手动复制。局域网扫描发现两台 V3 设备：油烟机（<code>0xB6</code>）和干衣机（<code>0xDC</code>）。美居登录界面为真机截图；写这篇时没有提交任何账号密码，因此实体、统计和选项部分以集成自身文档为准，并在需要处标注。</p>
-      </div>
-
     <section id="tldr">
       <h2><span class="num">00</span>三步速览</h2>
       <p class="sub">一切顺利的话，整个安装就这三步。</p>
       <div class="tldr">
         <div class="card">
           <div class="k">Step 1</div>
-          <div class="v">把 <code>midea_smart_home</code> 放进 <code>/config/custom_components/</code> 并重启 Home Assistant；用市场（设置 → 市场）的话这两步它代劳。</div>
+          <div class="v">进入 <b>设置 → 市场</b>，点 <b>从链接添加</b>，粘贴仓库地址。</div>
         </div>
         <div class="card">
           <div class="k">Step 2</div>
-          <div class="v">进 <b>设置 → 设备与服务 → 添加集成</b>，搜索 <b>Midea Smart Home</b>。</div>
+          <div class="v">按提示连接 GitHub，安装仓库后重启 Core。</div>
         </div>
         <div class="card">
           <div class="k">Step 3</div>
-          <div class="v">用美居账号登录、扫描局域网、勾选设备。V3 机型的 token 和 key 会在流程中自动取回。</div>
+          <div class="v">进 <b>设置 → 设备与服务 → 添加集成</b>，选 <b>Midea Smart Home</b>，用美居账号登录、扫描并勾选设备。</div>
         </div>
       </div>
 
@@ -146,95 +141,45 @@
         <li><b>同一二层网络。</b>发现依赖广播；Home Assistant 和设备要在同一网段，除非改用指定 IP 扫描（见下文）。</li>
         <li>Home Assistant 的<b>管理员账号</b>。添加集成属于管理员操作。</li>
         <li><b>Home Assistant 能上网</b>：首次配置要装 Python 依赖（<code>lupa</code>、<code>pycryptodome</code>），登录和取 token 也要访问美居 API。</li>
-        <li>可选：给市场添加自定义仓库时需要的 <b>GitHub 连接</b>。本机用的手动路径既不需要 GitHub，也不需要 HACS。</li>
+        <li>一个 <b>GitHub 账号</b>：添加不在目录里的仓库时，市场会让你在 GitHub 上确认一次性代码。</li>
       </ul>
     </section>
 
     <section id="install">
       <h2><span class="num">03</span>安装</h2>
-      <p class="sub">三条路，终点都是同一个目录加一次 Core 重启。2026.11 以后先看原生「市场」；已经装了 HACS 的继续用 HACS；手动复制是本机采用的方式，因为它能锁定分支。</p>
-
-      <h3>方法 A：市场（原生，2026.11+）</h3>
-      <p>
-        Home Assistant 现在内置<b>市场</b>：<b>设置 → 市场</b>。它用来安装社区集成、仪表盘内容、主题和模板，
-        接替了 HACS 原来的角色——升级时已有的 HACS 安装会被迁移进来。HACS 本身是第三方组件，不在 HAOS 里，
-        所以全新系统的<b>设置 → 设备与服务</b>里没有 HACS 这一项。
-      </p>
-
-      <figure class="shot">
-        <img src="/assets/img/homeassistant/midea/zh/00-marketplace.jpg" alt="市场浏览页搜索 Midea，列出 Midea AC LAN、Midea Ac Py、Midea Auto Cloud 等">
-        <figcaption>真机截图 · 设置 → 市场，搜索 Midea。目录里有多个美的相关集成，但没有 <code>Cyborg2017/midea_smart_home</code></figcaption>
-      </figure>
+      <p class="sub">Home Assistant 2026.11 从原生「市场」安装，下载和重启都由市场处理。</p>
 
       <ol class="steps">
         <li>
-          <span class="st">打开 设置 → 市场，搜索 Midea</span>
-          浏览和安装目录里的内容不需要账号。这个仓库不在目录里，所以下一步用右上角的
-          <b>从链接添加</b>。
+          <span class="st">打开 设置 → 市场</span>
+          进入 <b>设置 → 市场</b>。这是 2026.11 内置的社区商店，不在 <b>设备与服务</b> 里。
+          搜索 <b>Midea</b>。
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/midea/zh/00-marketplace.jpg" alt="市场浏览页搜索 Midea，列出 Midea AC LAN、Midea Ac Py、Midea Auto Cloud 等">
+            <figcaption>真机截图 · 设置 → 市场，搜索 Midea。目录里有多个美的相关集成，但没有 <code>Cyborg2017/midea_smart_home</code></figcaption>
+          </figure>
         </li>
         <li>
-          <span class="st">添加 GitHub 链接</span>
-          粘贴 <code style="white-space:normal;word-break:break-all">https://github.com/Cyborg2017/midea_smart_home</code>，
-          点<b>添加</b>。添加仓库需要连接 GitHub：Home Assistant 给出一个网址和一次性代码，
-          你在 GitHub 上确认后自动继续。不需要在 HA 里输入 GitHub 密码，授权也可以随时撤销。
+          <span class="st">从 GitHub 链接添加仓库</span>
+          这个仓库不在目录里，所以用右上角的<b>从链接添加</b>，粘贴
+          <code style="white-space:normal;overflow-wrap:break-word">https://github.com/Cyborg2017/midea_smart_home</code>，
+          然后点<b>添加</b>。
+          <figure class="shot">
+            <img src="/assets/img/homeassistant/midea/zh/00-marketplace-link.jpg" alt="从 GitHub 链接添加对话框，已填入 Midea Smart Home 仓库地址">
+            <figcaption>真机截图 · 从 GitHub 链接添加，仓库不在目录里时走这里</figcaption>
+          </figure>
         </li>
         <li>
-          <span class="st">安装并重启</span>
-          市场会把集成写进 <code>custom_components</code>，并留下一个<b>需要重启</b>的修复项；
-          重启 Core 后消失。之后在<b>添加集成</b>里找到它的步骤和下面一样。
+          <span class="st">按提示连接 GitHub</span>
+          添加仓库需要连接 GitHub。Home Assistant 会给出一个网址和一次性代码：打开网址、输入代码，
+          流程会自动继续。不需要在 HA 里输入 GitHub 密码，之后也可以在 GitHub 里撤销这个连接。
+        </li>
+        <li>
+          <span class="st">安装后重启</span>
+          在市场里安装该仓库。它会把集成写进 <code>custom_components</code>，并留下一个
+          <b>需要重启</b>的修复项；重启 Core 完成安装。重启之前，<b>添加集成</b>里看不到它。
         </li>
       </ol>
-
-      <figure class="shot">
-        <img src="/assets/img/homeassistant/midea/zh/00-marketplace-link.jpg" alt="从 GitHub 链接添加对话框，已填入 Midea Smart Home 仓库地址">
-        <figcaption>真机截图 · 从 GitHub 链接添加。仓库不在目录里时走这里；GitHub 连接用的是设备代码，不是密码</figcaption>
-      </figure>
-
-      <p class="note">市场安装的是仓库的发布版 / 默认分支。本页针对 <code>feat/cloud-hybrid</code> <code>26.11.1</code> 编写；要精确锁定这个分支，用方法 C。</p>
-
-      <h3>方法 B：HACS（旧版本，或已经装了）</h3>
-      <p>如果 Home Assistant 版本较旧，或者本来就在用 HACS，自定义仓库这条仍然可用。当前版本会在升级时把已有的 HACS 配置条目迁移到市场。</p>
-      <ol class="steps">
-        <li>
-          <span class="st">打开 HACS → 集成</span>
-          在 Home Assistant 里进入 <b>HACS</b>，选 <b>集成</b>，点右上角 <b>⋮</b> → <b>自定义存储库</b>。
-        </li>
-        <li>
-          <span class="st">添加仓库</span>
-          地址填 <code style="white-space:normal;word-break:break-all">https://github.com/Cyborg2017/midea_smart_home</code>，类别选 <b>集成</b>，点<b>添加</b>。
-        </li>
-        <li>
-          <span class="st">下载并重启</span>
-          搜索 <b>Midea Smart Home</b>，进去点<b>下载</b>，然后重启 Home Assistant。
-        </li>
-      </ol>
-      <p class="note">HACS 装的同样是默认分支；需要精确的 <code>feat/cloud-hybrid</code> 时，限制一样。</p>
-
-      <h3>方法 C：手动复制（本机采用）</h3>
-      <p>需要精确锁定分支而不是市场的发布版，或者不想连接 GitHub 时用这条。本页的来源是 <a href="https://github.com/Cyborg2017/midea_smart_home/tree/feat/cloud-hybrid" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code></a>。</p>
-
-      <div class="code">
-        <pre><span class="c"># 在工作机上——取指定分支，不是默认检出</span>
-git clone -b feat/cloud-hybrid https://github.com/Cyborg2017/midea_smart_home.git
-<span class="c"># 只把组件目录传到 HAOS（SSH，root）</span>
-scp -r midea_smart_home/custom_components/midea_smart_home \
-  root@<span class="s">192.168.3.168</span>:/mnt/data/supervisor/homeassistant/custom_components/</pre>
-      </div>
-
-      <div class="callout danger">
-        <div class="h">复制组件，不是整个仓库</div>
-        <p>目标必须是 <code style="white-space:normal;word-break:break-all">custom_components/midea_smart_home/manifest.json</code>。最常见的错误是把整个 clone 下来的仓库目录拷进去，变成 <code>custom_components/midea_smart_home/midea_smart_home/…</code>，然后报「找不到集成」。<code>custom_components</code> 不存在就先建。</p>
-      </div>
-
-      <p>
-        HAOS 上宿主机的 <code style="white-space:normal;word-break:break-all">/mnt/data/supervisor/homeassistant/</code> 就是 Core 容器里的
-        <code>/config</code>，两边等价。复制完重启 Core，等网页恢复：
-      </p>
-
-      <div class="code">
-        <pre>ha core restart
-<span class="c"># http://homeassistant.local/ 能打开，说明 Core 回来了</span></pre>
-      </div>
 
       <h3>确认 Home Assistant 认到了它</h3>
       <p>
@@ -381,7 +326,7 @@ scp -r midea_smart_home/custom_components/midea_smart_home \
       <p>
         徽标跟在设备页的型号后面。复式洗衣机（<code>0xD9</code>）是特例：两个筒交替轮询，
         所以它在选项里有独立的轮询间隔。完整的 38 类机型表以
-        <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener">上游 README</a>
+        <a href="https://github.com/Cyborg2017/midea_smart_home" target="_blank" rel="noopener">上游 README</a>
         为准；常见的有灯具与风扇灯、电动窗帘、空调、洗衣机和干衣机、洗碗机、热水器、油烟机、烤箱、冰箱和扫地机器人。
       </p>
 
@@ -543,11 +488,8 @@ scp -r midea_smart_home/custom_components/midea_smart_home \
     <section id="refs">
       <h2><span class="num">10</span>参考来源</h2>
       <ul>
-        <li><a href="https://github.com/Cyborg2017/midea_smart_home" target="_blank" rel="noopener">Cyborg2017/midea_smart_home</a> —— 源码、Issue 与默认分支。</li>
-        <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/README.md" target="_blank" rel="noopener"><code>feat/cloud-hybrid</code> 上的 README</a> —— 本页使用的功能列表与支持机型表。</li>
-        <li><a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/SETUP_GUIDE.md" target="_blank" rel="noopener">配置指南</a> 与 <a href="https://github.com/Cyborg2017/midea_smart_home/blob/feat/cloud-hybrid/docs/guides/AI_DEVICE_GUIDE.md" target="_blank" rel="noopener">AI 适配指南</a> —— 上游流程与映射方法。</li>
-        <li><a href="https://www.home-assistant.io/integrations/marketplace/" target="_blank" rel="noopener">Home Assistant · 市场</a> —— 原生商店与它的 GitHub 连接，也就是方法 A 背后的功能。</li>
-        <li><a href="https://hacs.xyz/docs/faq/custom_repositories/" target="_blank" rel="noopener">HACS · 自定义存储库</a> —— 方法 B 背后的那个对话框。</li>
+        <li><a href="https://github.com/Cyborg2017/midea_smart_home" target="_blank" rel="noopener">Cyborg2017/midea_smart_home</a> —— 源码、Issue、Release 与支持机型表。</li>
+        <li><a href="https://www.home-assistant.io/integrations/marketplace/" target="_blank" rel="noopener">Home Assistant · 市场</a> —— 原生商店、从链接添加与 GitHub 连接，也就是本页的安装路径。</li>
         <li><a href="https://developers.home-assistant.io/docs/creating_integration_manifest/" target="_blank" rel="noopener">Home Assistant · 集成 manifest</a> —— 依赖、版本与配置流程规则。</li>
         <li>相关项目：<a href="https://github.com/sususweet/midea_auto_cloud" target="_blank" rel="noopener">midea_auto_cloud</a>、<a href="https://github.com/wuwentao/midea_ac_lan" target="_blank" rel="noopener">midea_ac_lan</a>、<a href="https://github.com/midea-lan/midea-local" target="_blank" rel="noopener">midea-local</a>。</li>
       </ul>
@@ -565,7 +507,7 @@ scp -r midea_smart_home/custom_components/midea_smart_home \
     </section>
 
     <footer class="page">
-      <p>在 R69MAX（RK3528）上实测：Home Assistant OS <code>19.0.dev0</code>、HA Core <code>2026.11.1</code>，<b>Midea Smart Home 26.11.1</b>（<code>feat/cloud-hybrid</code>）。局域网发现两台 V3 设备。美居账号相关界面为真机截图；制作本页时没有输入任何账号密码，因此实体行为与统计以集成自身文档为准。</p>
+      <p>环境：R69MAX（RK3528）、Home Assistant OS <code>19.0.dev0</code>、HA Core <code>2026.11.1</code>。界面截图均来自本机实机。</p>
     </footer>
 
   </main>
